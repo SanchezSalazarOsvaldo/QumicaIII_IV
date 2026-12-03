@@ -9,6 +9,7 @@
   // ------------------------------------------------------------------ PRÁCTICA
   A.registerView('practica', (el, params) => {
     const topic = params[0];
+    if (topic === 'repaso') return smartReview(el);
     if (topic && SQ.Generators.GEN[topic]) {
       const t = T()[topic];
       el.insertAdjacentHTML('beforeend', `<a class="btn ghost sm" href="#/practica" style="margin-bottom:12px">${I('arrowLeft', 16)} Todos los temas</a>`);
@@ -18,12 +19,12 @@
       return;
     }
     A.pageHead(el, 'practica', 'Práctica por tema', 'Elige un tema (o un tipo de ejercicio). Moléculas, reactivos y valores se crean al momento: nunca verás dos ejercicios iguales.');
-    const d = A.progress.days[new Date().toISOString().slice(0, 10)] || 0, g = A.settings.goal || 10;
+    const d = A.progress.days[A.today()] || 0, g = A.settings.goal || 10;
     el.insertAdjacentHTML('beforeend', `<div class="practice-hud" style="--tc:${col('practica')}">
         <div class="row" style="margin:0;gap:12px">${SQ.Visuals.ring(Math.min(1, d / g), 52, `${Math.min(d, g)}/${g}`, 'var(--brand)', 5)}<div><b>Meta de hoy</b><div class="small muted">${d >= g ? '¡Meta cumplida! Sigue sumando XP.' : `Te faltan ${g - d} ejercicios`}</div></div></div>
         <div class="hud-stats" style="justify-content:center"><div class="hud-stat flame"><b>${A.streak()}</b><span>Días seguidos</span></div><div class="hud-stat xp"><b>${A.progress.xp || 0}</b><span>XP total</span></div><div class="hud-stat"><b>${A.levelInfo().lvl}</b><span>Nivel</span></div></div>
         <div class="field"><label>Meta diaria</label><div class="seg" id="goal">${[5, 10, 20, 30].map(x => `<button data-g="${x}" class="${x === g ? 'active' : ''}">${x}</button>`).join('')}</div></div></div>
-      <div class="topic-grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${Object.entries(T()).map(([id, t]) => {
+      ${todayCards()}<div class="section-title">${I('grid', 20)}<h2>Por tema</h2></div><div class="topic-grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${Object.entries(T()).map(([id, t]) => {
         const p = A.progress.topics[id]; const pc = p && p.attempts ? p.points / p.attempts : 0;
         return `<div class="tcard" style="--tc:${col(id)};flex-direction:column;cursor:default"><div class="row" style="margin:0;gap:12px;align-items:flex-start">${SQ.Badge(id, 46)}<div class="tc-body"><span class="tc-unit">${esc(t.unit)}</span><b>${esc(t.name)}</b><p>${p ? p.attempts : 0} intentos · ${p ? p.correct : 0} correctos</p></div>${SQ.Visuals.ring(pc, 46, Math.round(pc * 100) + '%', 'var(--brand)', 5)}</div>
           <div class="kind-picker" style="margin:4px 0 0">${SQ.Generators.GEN[id].map(gg => `<a class="chip-btn" href="#/practica/${id}/${gg.id}">${esc(gg.label)}</a>`).join('')}</div>
@@ -119,6 +120,7 @@
         const r = A.renderExercise(box, q.ex, {
           feedback: cfg.mode === 'guia' && !q.result,
           answerState: q.answer, autofocus: true, level: q.ex._level,
+          wildcard: q.result ? null : 'examen', wildcardUsed: q.wc, eliminated: q.elim, onWildcard: v => { q.wc = true; q.elim = v; },
           onAnswered: (res, a) => { q.answer = a; if (res) q.result = res; drawPills(); return 0; }
         });
         if (cfg.mode === 'guia' && q.result) r.showResult(q.result);
@@ -179,4 +181,130 @@
       show();
     }, 30);
   }
+
+  // ------------------------------------------------------------------ tarjetas "Hoy" (reto y repaso)
+  SQ.Views.todayCards = () => todayCards();
+  function todayCards() {
+    const d = A.today(), done = (A.progress.challenges || {})[d];
+    const weak = weakKinds().slice(0, 3).map(w => `${esc(T()[w.topic].name.split(':')[0])}: ${esc(w.label)}`);
+    return `<div class="today-grid">
+      <a class="today-card" href="#/reto"><div class="tc-ic">${I('calendar', 22)}</div><div><b>Reto diario</b><p>${done ? `Hoy: ${done.correct}/${done.total} · vuelve mañana` : '5 preguntas, las mismas para todos hoy. Hasta +40 XP y un comodín.'}</p></div><span class="chip ${done ? 'ok' : ''}">${done ? 'Hecho' : 'Pendiente'}</span></a>
+      <a class="today-card" href="#/practica/repaso"><div class="tc-ic">${I('target', 22)}</div><div><b>Repaso inteligente</b><p>${weak.length ? 'Practica lo que más se te dificulta: ' + weak.join(' · ') : '10 ejercicios de los temas que menos has practicado.'}</p></div><span class="chip">10</span></a></div>`;
+  }
+
+  /** Tipos de ejercicio ordenados del más débil al más fuerte (los no practicados cuentan como débiles). */
+  function weakKinds() {
+    const out = [];
+    Object.keys(SQ.Generators.GEN).forEach(topic => SQ.Generators.GEN[topic].forEach(g => {
+      if (g.id === 'teoria') return;
+      const k = ((A.progress.topics[topic] || {}).kinds || {})[g.id];
+      const avg = k && k.attempts ? k.points / k.attempts : null;
+      // puntaje de prioridad: no practicado = 0.45; si no, promedio con un poco de peso por pocos intentos
+      const pr = avg == null ? 0.45 : avg + Math.min(0.25, k.attempts * 0.03);
+      out.push({ topic, kind: g.id, label: g.label, pr, avg, attempts: k ? k.attempts : 0 });
+    }));
+    return out.sort((a, b) => a.pr - b.pr);
+  }
+
+  function smartReview(el) {
+    el.insertAdjacentHTML('beforeend', `<a class="btn ghost sm" href="#/practica" style="margin-bottom:12px">${I('arrowLeft', 16)} Práctica</a>`);
+    A.pageHead(el, 'practica', 'Repaso inteligente', 'Elegimos 10 ejercicios de los tipos que menos dominas o que no has practicado. Al final verás en qué mejoraste.');
+    const pool = weakKinds().slice(0, 12);
+    const plan = Array.from({ length: 10 }, (_, i) => pool[i % Math.max(1, Math.min(pool.length, 8))]);
+    const box = document.createElement('div'); el.appendChild(box);
+    const res = [];
+    let i = 0;
+    const bar = () => `<div class="exam-bar card" style="margin-bottom:12px"><b>Ejercicio ${Math.min(i + 1, plan.length)} de ${plan.length}</b><div class="bar exam-progress" style="flex:1"><i style="width:${i / plan.length * 100}%"></i></div><span class="chip">${res.filter(r => r.score >= 1).length} correctos</span></div>`;
+    const next = () => {
+      if (i >= plan.length) return summary();
+      const p = plan[i];
+      let ex; try { ex = SQ.Generators.generate(p.topic, p.kind, A.settings.level); } catch (e) { i++; return next(); }
+      box.innerHTML = bar() + '<div id="ex"></div>';
+      const r0 = A.renderExercise(box.querySelector('#ex'), ex, { onAnswered: (r, a) => {
+        res.push({ p, score: r.score });
+        const xp = A.record(ex.topic, ex.kindId, r.score, 0, { ex, result: r, answer: a, level: A.settings.level });
+        setTimeout(() => { const row = r0.card.querySelector('.next-row'); const b = document.createElement('button'); b.className = 'btn primary lg'; b.innerHTML = i + 1 >= plan.length ? `${I('check')} Ver resumen` : `Siguiente ${I('arrowRight')}`; b.onclick = () => { i++; next(); }; row.appendChild(b); b.focus({ preventScroll: true }); }, 0);
+        return xp;
+      } });
+    };
+    const summary = () => {
+      const ok = res.filter(r => r.score >= 1).length;
+      const byKind = {};
+      res.forEach(r => { const k = r.p.topic + '/' + r.p.kind; (byKind[k] = byKind[k] || { p: r.p, n: 0, s: 0 }); byKind[k].n++; byKind[k].s += r.score; });
+      box.innerHTML = `<div class="card pad-lg"><div class="result-hero">${SQ.Visuals.ring(ok / Math.max(1, res.length), 130, `${ok}/${res.length}`, 'var(--brand)', 10)}<div><h2 style="margin:0 0 6px">${ok >= 8 ? '¡Gran repaso!' : ok >= 5 ? 'Vas mejorando' : 'Sigue practicando estos temas'}</h2><p class="muted">Cada repaso actualiza qué se te dificulta, así que el siguiente se adapta a ti.</p>
+        <div class="bars" style="max-width:520px">${Object.values(byKind).map(k => `<div class="bar-row" style="grid-template-columns:220px 1fr 50px"><span>${esc(k.p.label)}</span><div class="bar"><i style="width:${k.s / k.n * 100}%;background:var(--brand)"></i></div><b>${Math.round(k.s / k.n * 100)} %</b></div>`).join('')}</div>
+        <div class="row wrap" style="margin-top:14px"><button class="btn primary" id="again">${I('refresh')} Otro repaso</button><a class="btn ghost" href="#/progreso">${I('chart')} Mi progreso</a></div></div></div></div>`;
+      box.querySelector('#again').onclick = () => A.route();
+    };
+    next();
+  }
+
+  // ------------------------------------------------------------------ RETO DIARIO
+  /** Generador pseudoaleatorio con semilla: todos obtienen las mismas preguntas el mismo día. */
+  function seeded(str) {
+    let h = 1779033703 ^ str.length;
+    for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+    let a = h >>> 0;
+    return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function challengeQuestions(date) {
+    const orig = Math.random;
+    Math.random = seeded('q3lab-reto-' + date);
+    try {
+      const topics = Object.keys(SQ.Generators.GEN).sort(() => Math.random() - 0.5).slice(0, 5);
+      return topics.map(t => {
+        for (let k = 0; k < 12; k++) {
+          try { const ex = SQ.Generators.generate(t, null, 'medio'); if (ex.answerType !== 'draw') return { ex, answer: null, result: null }; } catch (e) { /* otro intento */ }
+        }
+        return null;
+      }).filter(Boolean);
+    } finally { Math.random = orig; }
+  }
+  const nextMidnight = () => { const d = new Date(); d.setHours(24, 0, 0, 0); return d; };
+
+  A.registerView('reto', el => {
+    const date = A.today();
+    A.pageHead(el, 'reto', 'Reto diario', `Cinco preguntas de distintos temas, iguales para todos los que juegan hoy (${new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}).`);
+    const box = document.createElement('div'); el.appendChild(box);
+    const done = (A.progress.challenges || {})[date];
+    const history = () => {
+      const days = []; const d = new Date(); d.setDate(d.getDate() - 13);
+      for (let k = 0; k < 14; k++) { const key = A.localDate(d); days.push([key, (A.progress.challenges || {})[key], d.toLocaleDateString('es-MX', { weekday: 'narrow' })]); d.setDate(d.getDate() + 1); }
+      return `<div class="ch-history">${days.map(([k, c, w]) => `<div class="ch-day ${c ? (c.correct === c.total ? 'perfect' : c.correct / c.total >= 0.8 ? 'good' : 'done') : ''}" title="${k}${c ? `: ${c.correct}/${c.total}` : ''}"><i>${c ? c.correct : ''}</i><span>${w}</span></div>`).join('')}</div>`;
+    };
+    if (done) {
+      const tick = () => { const ms = nextMidnight() - new Date(); const h = Math.floor(ms / 36e5), m = Math.floor(ms % 36e5 / 6e4); const c = box.querySelector('#cd'); if (c) c.textContent = `${h} h ${m} min`; else clearInterval(iv); };
+      box.innerHTML = `<div class="grid2"><div class="card"><div class="result-hero">${SQ.Visuals.ring(done.correct / done.total, 120, `${done.correct}/${done.total}`, 'var(--brand)', 10)}<div><h2 style="margin:0">${done.correct === done.total ? '¡Reto perfecto!' : 'Reto de hoy completado'}</h2><p class="muted">Ganaste <b>${A.challengeXp(done.correct, done.total)} XP</b>${done.correct / done.total >= 0.8 ? ' y <b>1 comodín</b>' : ''}. El siguiente reto se abre en <b id="cd"></b>.</p><a class="btn ghost sm" href="#/practica/repaso">${I('target', 15)} Mientras tanto, repaso inteligente</a></div></div></div>
+        <div class="card"><div class="card-head"><span class="ch-ic">${I('calendar')}</span><h3>Últimos 14 días</h3></div>${history()}<p class="hint">Verde intenso = perfecto · verde = 4 o más · gris = jugado.</p></div></div>`;
+      const iv = setInterval(tick, 30000); tick();
+      return;
+    }
+    box.innerHTML = `<div class="grid2"><div class="card"><div class="card-head"><span class="ch-ic">${I('zap')}</span><h3>Cómo funciona</h3></div>
+      <ul class="lv-list"><li>${I('target', 16)} 5 preguntas de temas distintos, generadas para este día.</li><li>${I('star', 16)} <b>+5 XP</b> por acierto y <b>+15 XP</b> extra si son perfectas.</li><li>${I('sparkles', 16)} Con 4 o 5 aciertos ganas <b>1 comodín</b>.</li><li>${I('bulb', 16)} No hay pistas, pero puedes usar tus comodines (tienes <b>${A.wildcards()}</b>).</li><li>${I('lock', 16)} Solo se juega una vez al día.</li></ul>
+      <button class="btn primary lg" id="go" style="margin-top:10px">${I('play')} Empezar el reto</button></div>
+      <div class="card"><div class="card-head"><span class="ch-ic">${I('calendar')}</span><h3>Últimos 14 días</h3></div>${history()}</div></div>`;
+    box.querySelector('#go').onclick = () => play();
+    function play() {
+      const qs = challengeQuestions(date);
+      const t0 = Date.now();
+      let i = 0;
+      const step = () => {
+        if (i >= qs.length) return finish();
+        const q = qs[i];
+        box.innerHTML = `<div class="exam"><div class="exam-bar card"><b>Pregunta ${i + 1} de ${qs.length}</b><div class="pills">${qs.map((x, k) => `<span class="qpill ${k === i ? 'cur' : ''} ${x.result ? (x.result.score >= 1 ? 'ok' : 'bad') : ''}">${k + 1}</span>`).join('')}</div></div><div id="ex" style="margin-top:12px"></div></div>`;
+        const r0 = A.renderExercise(box.querySelector('#ex'), q.ex, { hideLevel: true, noHints: true, wildcard: 'reto', onWildcard: () => { q.wc = true; }, onAnswered: (r, a) => {
+          if (r.usedHint) { r.score = r.score >= 0.8 ? 1 : r.score; }
+          q.answer = a; q.result = r;
+          setTimeout(() => { const row = r0.card.querySelector('.next-row'); const b = document.createElement('button'); b.className = 'btn primary lg'; b.innerHTML = i + 1 >= qs.length ? `${I('check')} Ver resultado` : `Siguiente ${I('arrowRight')}`; b.onclick = () => { i++; step(); }; row.appendChild(b); b.focus({ preventScroll: true }); }, 0);
+          return 0;
+        } });
+      };
+      const finish = () => {
+        const r = A.recordChallenge(date, qs, (Date.now() - t0) / 1000);
+        if (r.correct === qs.length) setTimeout(() => SQ.Visuals.confetti(document.querySelector('.result-hero'), 40), 100);
+        A.route();
+      };
+      step();
+    }
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

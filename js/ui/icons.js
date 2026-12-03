@@ -101,6 +101,7 @@
     teoria: { color: '#0f766e', icon: 'book', short: 'Guía' },
     tabla: { color: '#475569', icon: 'grid', short: 'Tabla periódica' },
     cuenta: { color: '#334155', icon: 'users', short: 'Mi cuenta' },
+    reto: { color: '#0f766e', icon: 'calendar', short: 'Reto diario' },
     inicio: { color: '#0f766e', icon: 'home', short: 'Inicio' }
   };
   /** Insignia de tema: cuadro redondeado con degradado y el ícono en blanco. */

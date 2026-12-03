@@ -1,122 +1,355 @@
-/* Vista: cuenta de usuario (inicio de sesión, registro, perfil, grupos y moléculas guardadas). */
+/* Vista: Mi cuenta. Registro, verificación por código, recuperación de contraseña, acceso con código,
+   perfil (avatar = elemento desbloqueado), ranking semanal, logros, moléculas y seguridad. */
 (function (root) {
   const SQ = root.SQ;
   const A = SQ.App, esc = A.esc;
   const I = (n, z, o) => SQ.Icon(n, Object.assign({ size: z || 18 }, o || {}));
   const C = () => SQ.Cloud;
-  const busy = (btn, on) => { if (!btn) return; btn.disabled = on; if (on) { btn.dataset.l = btn.innerHTML; btn.innerHTML = '<span class="spinner sm"></span> Un momento…'; } else if (btn.dataset.l) btn.innerHTML = btn.dataset.l; };
-  const msg = (el, type, text) => { el.innerHTML = text ? `<div class="alert ${type} sm">${I(type === 'ok' ? 'check' : type === 'info' ? 'info' : 'alert')}<div>${text}</div></div>` : ''; };
-  const field = (id, label, type = 'text', extra = '') => `<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" type="${type}" ${extra}></div>`;
+  const PKEY = 'q3lab.pendingAuth';
 
+  // ------------------------------------------------------------------ validación
+  const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+  const userOk = u => /^[a-zA-Z0-9_.]{3,30}$/.test(u);
+  const COMMON = ['12345678', '123456789', 'password', 'contraseña', 'contrasena', 'qwerty123', '11111111', 'abc12345', 'quimica1', 'password1'];
+  function pwCheck(pw, ctx = []) {
+    const tips = [];
+    if (pw.length < 8) tips.push('al menos 8 caracteres');
+    if (!/[a-zA-ZñÑ]/.test(pw)) tips.push('una letra');
+    if (!/\d/.test(pw)) tips.push('un número');
+    const low = pw.toLowerCase();
+    const weakWord = COMMON.includes(low) || ctx.filter(Boolean).some(c => c.length >= 3 && low.includes(c.toLowerCase()));
+    let score = 0;
+    if (pw.length >= 8) score++; if (pw.length >= 12) score++;
+    if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++; if (/\d/.test(pw) && /[^a-zA-Z0-9]/.test(pw)) score++;
+    if (tips.length || weakWord) score = Math.min(score, 1);
+    return { ok: !tips.length && !weakWord, score, msg: tips.length ? 'Le falta: ' + tips.join(', ') + '.' : weakWord ? 'Es muy fácil de adivinar (no uses tu nombre, usuario o contraseñas comunes).' : ['Débil', 'Aceptable', 'Buena', 'Muy buena', 'Excelente'][score] };
+  }
+  const cooldown = {
+    left(k) { try { const t = +localStorage.getItem('q3lab.cd.' + k) || 0; return Math.max(0, Math.ceil((t - Date.now()) / 1000)); } catch (e) { return 0; } },
+    set(k, s = 60) { try { localStorage.setItem('q3lab.cd.' + k, Date.now() + s * 1000); } catch (e) { /* nada */ } }
+  };
+  const pending = {
+    get() { try { return JSON.parse(sessionStorage.getItem(PKEY) || 'null'); } catch (e) { return null; } },
+    set(v) { try { v ? sessionStorage.setItem(PKEY, JSON.stringify(v)) : sessionStorage.removeItem(PKEY); } catch (e) { /* nada */ } }
+  };
+
+  // ------------------------------------------------------------------ piezas de formulario
+  const msgBox = (type, text) => text ? `<div class="alert ${type} sm">${I(type === 'ok' ? 'check' : type === 'info' ? 'info' : 'alert')}<div>${text}</div></div>` : '';
+  const field = (id, label, input, help = '') => `<div class="field"><label for="${id}">${label}</label>${input}<div class="fmsg mut" id="${id}-m">${help}</div></div>`;
+  const inp = (id, type, attrs = '') => `<input class="input" id="${id}" type="${type}" ${attrs}>`;
+  const pwInp = (id, attrs = '') => `<div class="pw-wrap"><input class="input" id="${id}" type="password" ${attrs}><button type="button" class="eye" data-eye="${id}" aria-label="Mostrar contraseña">${I('eye', 18)}</button></div>`;
+  function wire(root) {
+    root.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => { const i = root.querySelector('#' + b.dataset.eye); i.type = i.type === 'password' ? 'text' : 'password'; });
+    root.querySelectorAll('input[type=password]').forEach(i => i.addEventListener('keyup', e => {
+      const m = root.querySelector('#' + i.id + '-m'); if (!m || !e.getModifierState) return;
+      if (e.getModifierState('CapsLock')) { m.dataset.prev = m.dataset.prev || m.innerHTML; m.className = 'fmsg bad'; m.innerHTML = 'Tienes activadas las mayúsculas (Bloq Mayús).'; }
+      else if (m.dataset.prev != null) { m.innerHTML = m.dataset.prev; m.className = 'fmsg mut'; delete m.dataset.prev; }
+    }));
+  }
+  const setMsg = (root, id, cls, text) => { const m = root.querySelector('#' + id + '-m'); if (m) { m.className = 'fmsg ' + cls; m.innerHTML = text; } const i = root.querySelector('#' + id); if (i) { i.classList.toggle('invalid', cls === 'bad'); i.classList.toggle('valid', cls === 'ok'); } };
+  function meter(root, id, ctxFn) {
+    const i = root.querySelector('#' + id); const bar = document.createElement('div'); bar.className = 'pw-meter'; bar.innerHTML = '<i></i>';
+    i.closest('.field').insertBefore(bar, root.querySelector('#' + id + '-m'));
+    const upd = () => { const r = pwCheck(i.value, ctxFn ? ctxFn() : []); const c = ['var(--bad)', 'var(--warn)', 'var(--ok)', 'var(--ok)', 'var(--ok)'][r.score]; bar.firstChild.style.width = (i.value ? 20 + r.score * 20 : 0) + '%'; bar.firstChild.style.background = c; if (i.value) setMsg(root, id, r.ok ? 'ok' : 'bad', r.msg); else setMsg(root, id, 'mut', 'Mínimo 8 caracteres con letras y números.'); return r; };
+    i.addEventListener('input', upd); return upd;
+  }
+  async function busy(btn, fn) {
+    if (btn.disabled) return;
+    const html = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner sm"></span> Un momento…';
+    try { return await fn(); } finally { btn.disabled = false; btn.innerHTML = html; }
+  }
+  function cdButton(btn, key, label) {
+    const tick = () => { const s = cooldown.left(key); if (!btn.isConnected) return; btn.disabled = s > 0; btn.textContent = s > 0 ? `${label} (${s} s)` : label; if (s > 0) setTimeout(tick, 1000); };
+    tick(); return tick;
+  }
+
+  // ------------------------------------------------------------------ vista
   A.registerView('cuenta', (el, params) => {
-    A.pageHead(el, 'cuenta', 'Mi cuenta', 'Con una cuenta tu progreso, exámenes y moléculas se guardan en la nube y los ves en cualquier dispositivo. Sin cuenta todo funciona igual, pero solo en este navegador.');
+    A.pageHead(el, 'cuenta', 'Mi cuenta', 'Tu cuenta guarda tu progreso en la nube, te da un lugar en el ranking semanal, logros y una colección de elementos. Sin cuenta todo funciona, pero solo en este navegador.');
     const box = document.createElement('div'); el.appendChild(box);
-    if (!C() || !C().enabled) {
-      box.innerHTML = `<div class="card"><div class="alert info">${I('info')}<div><b>Las cuentas aún no están activadas en esta instalación.</b><br>Quien administre el sitio debe poner la URL y la llave pública de Supabase en <code>js/cloud/config.js</code> (o en las variables de entorno de Vercel/Render). Las instrucciones están en el README, sección "Cuentas y base de datos".</div></div><p class="muted">Mientras tanto tu progreso se guarda en este navegador.</p></div>`;
-      return;
-    }
+    if (!C() || !C().enabled) { box.innerHTML = `<div class="card">${msgBox('info', '<b>Las cuentas no están activadas en esta instalación.</b> Hay que poner la URL y la llave pública de Supabase en <code>js/cloud/config.js</code> o en las variables de Vercel/Render (ver README).')}<p class="muted">Mientras tanto, tu progreso se guarda en este navegador.</p></div>`; return; }
+    let screen = params[0] || null, lastStatus = null, urlErr = null;
     const render = () => {
+      if (!box.isConnected) return off();
       const c = C();
-      if (c.status === 'connecting' || c.status === 'idle' || (c.user && !c.profile && c.status === 'syncing')) { box.innerHTML = `<div class="loading"><div class="spinner"></div> Conectando…</div>`; return; }
-      if (c.status === 'error' && !c.client) { box.innerHTML = `<div class="alert error">${I('alert')}<div>No se pudo conectar con el servidor de cuentas. Revisa tu conexión e intenta de nuevo.</div></div>`; return; }
-      if (params[0] === 'nueva-clave' && c.user) return newPassword();
-      if (!c.user) return authForms();
-      return dashboard();
+      if (['idle', 'connecting'].includes(c.status) || (c.user && !c.profile && c.status === 'syncing')) { box.innerHTML = `<div class="loading"><div class="spinner"></div> Conectando con tu cuenta…</div>`; return; }
+      if (!c.client) { box.innerHTML = `<div class="card">${msgBox('error', 'No se pudo conectar con el servidor de cuentas. Revisa tu internet y recarga la página.')}</div>`; return; }
+      if (!urlErr) urlErr = c.takeUrlError();
+      const top = urlErr ? msgBox('error', esc(urlErr)) : '';
+      if (c.user && (screen === 'nueva-clave' || c.recovery)) return newPassword(top);
+      if (!c.user) return guest(top);
+      return dashboard(top);
     };
-    const off = C().on(() => { if (!document.body.contains(box)) return off(); render(); });
-    C().init();
-    render();
+    let off = () => {};
 
-    // ------------------------------------------------------------ entrar / registrarse / recuperar
-    function authForms() {
-      box.innerHTML = `<div class="auth-box card"><div id="auth-tabs"></div></div>`;
-      A.tabs(box.querySelector('#auth-tabs'), [
-        { id: 'in', label: 'Iniciar sesión', icon: 'lock', render: b => {
-          b.innerHTML = `<form id="f">${field('em', 'Correo', 'email', 'autocomplete="email" required')}${field('pw', 'Contraseña', 'password', 'autocomplete="current-password" required')}<div id="m"></div><button class="btn primary" style="width:100%">${I('arrowRight')} Entrar</button></form><p class="small muted" style="margin-top:10px">¿Olvidaste tu contraseña? Usa la pestaña "Recuperar".</p>`;
-          b.querySelector('#f').onsubmit = async e => { e.preventDefault(); const btn = b.querySelector('button'); busy(btn, true); try { await C().signIn(b.querySelector('#em').value.trim(), b.querySelector('#pw').value); A.toast(`${I('check')} Sesión iniciada`, 'ok'); } catch (err) { msg(b.querySelector('#m'), 'error', esc(C().errMsg(err))); } busy(btn, false); };
-        } },
-        { id: 'up', label: 'Crear cuenta', icon: 'users', render: b => {
-          b.innerHTML = `<form id="f">${field('dn', 'Tu nombre', 'text', 'maxlength="80" required autocomplete="name"')}${field('un', 'Nombre de usuario', 'text', 'pattern="[A-Za-z0-9_.]{3,30}" title="3 a 30 letras, números, punto o guion bajo" required autocomplete="username"')}${field('em', 'Correo', 'email', 'required autocomplete="email"')}${field('pw', 'Contraseña (mínimo 8)', 'password', 'minlength="8" required autocomplete="new-password"')}<div id="m"></div><button class="btn primary" style="width:100%">${I('check')} Crear cuenta</button></form><p class="small muted" style="margin-top:10px">Te llegará un correo para confirmar tu cuenta.</p>`;
-          b.querySelector('#f').onsubmit = async e => {
-            e.preventDefault(); const btn = b.querySelector('button'); busy(btn, true);
-            try { const r = await C().signUp(b.querySelector('#em').value.trim(), b.querySelector('#pw').value, b.querySelector('#un').value.trim(), b.querySelector('#dn').value.trim()); msg(b.querySelector('#m'), 'ok', r.needsConfirm ? 'Cuenta creada. Revisa tu correo y abre el enlace para confirmarla.' : 'Cuenta creada.'); }
-            catch (err) { msg(b.querySelector('#m'), 'error', esc(C().errMsg(err))); }
-            busy(btn, false);
-          };
-        } },
-        { id: 'rec', label: 'Recuperar', icon: 'refresh', render: b => {
-          b.innerHTML = `<form id="f">${field('em', 'Correo de tu cuenta', 'email', 'required autocomplete="email"')}<div id="m"></div><button class="btn primary" style="width:100%">Enviar enlace</button></form>`;
-          b.querySelector('#f').onsubmit = async e => { e.preventDefault(); const btn = b.querySelector('button'); busy(btn, true); try { await C().resetPassword(b.querySelector('#em').value.trim()); msg(b.querySelector('#m'), 'ok', 'Te enviamos un enlace para crear una nueva contraseña.'); } catch (err) { msg(b.querySelector('#m'), 'error', esc(C().errMsg(err))); } busy(btn, false); };
-        } }
-      ]);
+    // ============================================================ sin sesión
+    function guest(top) {
+      const p = pending.get();
+      if (screen === 'verificar' || (!screen && p && p.mode === 'signup')) return verify(top, p);
+      if (screen === 'recuperar') return forgot(top);
+      if (screen === 'codigo-clave') return recoveryCode(top, p);
+      if (screen === 'entrar-codigo') return codeLogin(top);
+      if (screen === 'crear') return signup(top);
+      return login(top);
     }
-    function newPassword() {
-      box.innerHTML = `<div class="auth-box card"><div class="card-head"><span class="ch-ic">${I('lock')}</span><h3>Nueva contraseña</h3></div><form id="f">${field('pw', 'Nueva contraseña (mínimo 8)', 'password', 'minlength="8" required autocomplete="new-password"')}<div id="m"></div><button class="btn primary" style="width:100%">Guardar</button></form></div>`;
-      box.querySelector('#f').onsubmit = async e => { e.preventDefault(); const btn = box.querySelector('button'); busy(btn, true); try { await C().updatePassword(box.querySelector('#pw').value); A.toast(`${I('check')} Contraseña actualizada`, 'ok'); location.hash = '#/cuenta'; } catch (err) { msg(box.querySelector('#m'), 'error', esc(C().errMsg(err))); busy(btn, false); } };
-    }
+    function go(s) { screen = s; render(); window.scrollTo({ top: 0 }); }
+    function shell(title, icon, body, foot = '') { box.innerHTML = `<div class="auth-box card"><div class="card-head"><span class="ch-ic">${I(icon)}</span><h3>${title}</h3></div>${body}${foot ? `<div class="auth-foot">${foot}</div>` : ''}</div>`; wire(box); box.querySelectorAll('[data-go]').forEach(b => b.onclick = e => { e.preventDefault(); go(b.dataset.go); }); }
 
-    // ------------------------------------------------------------ panel con sesión
-    function dashboard() {
-      const c = C(), p = c.profile || {}, s = c.stats || {};
-      const teacher = p.role === 'profesor' || p.role === 'admin';
-      box.innerHTML = `<div class="grid2">
-        <div class="card"><div class="card-head"><span class="ch-ic">${I('users')}</span><h3>Perfil</h3><span class="sp"></span><span class="chip">${esc(p.role || 'alumno')}</span></div>
-          <div class="kv"><span>Usuario</span><b>@${esc(p.username || '')}</b></div><div class="kv"><span>Correo</span><b>${esc(c.user.email || '')}</b></div>
-          <form id="pf" class="row" style="margin-top:10px"><input class="input" id="dn" value="${esc(p.display_name || '')}" maxlength="80" style="flex:1"><button class="btn soft">Guardar nombre</button></form>
-          <div class="row wrap" style="margin-top:12px"><button class="btn ghost sm" id="sync">${I('refresh', 15)} Sincronizar ahora</button><button class="btn danger sm" id="out">${I('arrowLeft', 15)} Cerrar sesión</button></div></div>
-        <div class="card"><div class="card-head"><span class="ch-ic">${I('chart')}</span><h3>Resumen en la nube</h3></div>
-          <div class="stats" style="margin:0"><div class="stat"><span>XP total</span><b>${s.total_xp || 0}</b></div><div class="stat"><span>Ejercicios</span><b>${s.attempts || 0}</b></div><div class="stat"><span>Correctos</span><b>${s.correct || 0}</b></div><div class="stat"><span>Racha</span><b>${s.current_streak || 0} días</b></div></div>
-          <a class="btn soft sm" href="#/progreso" style="margin-top:12px">${I('chart', 15)} Ver mi progreso</a></div></div>
-        <div class="card"><div class="card-head"><span class="ch-ic">${I('users')}</span><h3>${teacher ? 'Mis grupos (profesor)' : 'Mis grupos'}</h3></div><div id="groups"><div class="loading"><div class="spinner"></div></div></div></div>
-        <div class="card"><div class="card-head"><span class="ch-ic">${I('lab')}</span><h3>Moléculas guardadas</h3><span class="sp"></span><span class="card-sub">se guardan desde el laboratorio</span></div><div id="mols"><div class="loading"><div class="spinner"></div></div></div></div>`;
-      box.querySelector('#pf').onsubmit = async e => { e.preventDefault(); try { await c.updateProfile({ display_name: box.querySelector('#dn').value.trim() }); A.toast(`${I('check')} Nombre actualizado`, 'ok'); } catch (err) { A.toast(esc(c.errMsg(err)), 'error'); } };
-      box.querySelector('#out').onclick = async () => { await c.signOut(); A.toast('Sesión cerrada'); };
-      box.querySelector('#sync').onclick = async () => { await c.flush(); await c.pull(); A.toast(`${I('check')} Sincronizado`, 'ok'); };
-      loadGroups(teacher); loadMolecules();
-    }
-
-    async function loadGroups(teacher) {
-      const g = box.querySelector('#groups'); if (!g) return;
-      try {
-        const list = await C().myGroups();
-        if (teacher) {
-          g.innerHTML = `<form id="ng" class="row wrap"><input class="input" id="gn" placeholder="Nombre del grupo, ej. 4IM1" required style="flex:1;min-width:180px"><input class="input" id="gy" placeholder="Ciclo, ej. 2026-2027/1" style="max-width:200px"><button class="btn primary">${I('plus')} Crear grupo</button></form>
-            ${list.length ? `<table class="tbl" style="margin-top:12px"><tr><th>Grupo</th><th>Ciclo</th><th>Código para unirse</th><th></th></tr>${list.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.school_year || '—')}</td><td><code class="mono">${esc(x.join_code)}</code></td><td><button class="btn soft sm" data-g="${x.id}" data-n="${esc(x.name)}">${I('chart', 15)} Avance</button></td></tr>`).join('')}</table>` : '<p class="muted">Aún no tienes grupos. Crea uno y comparte el código con tus alumnos.</p>'}<div id="gp"></div>`;
-          g.querySelector('#ng').onsubmit = async e => { e.preventDefault(); try { await C().createGroup(g.querySelector('#gn').value.trim(), g.querySelector('#gy').value.trim()); loadGroups(true); } catch (err) { A.toast(esc(C().errMsg(err)), 'error'); } };
-          g.querySelectorAll('[data-g]').forEach(b => b.onclick = () => groupReport(b.dataset.g, b.dataset.n, g.querySelector('#gp')));
-        } else {
-          g.innerHTML = `<form id="jg" class="row"><input class="input" id="code" placeholder="Código que te dio tu profesor" required style="flex:1;text-transform:uppercase"><button class="btn primary">${I('plus')} Unirme</button></form>
-            ${list.length ? `<table class="tbl" style="margin-top:12px"><tr><th>Grupo</th><th>Profesor</th><th></th></tr>${list.map(x => `<tr><td><b>${esc(x.name)}</b> <span class="muted small">${esc(x.school_year || '')}</span></td><td>${esc((x.teacher && x.teacher.display_name) || '')}</td><td><button class="btn ghost sm" data-leave="${x.id}">Salir</button></td></tr>`).join('')}</table>` : '<p class="muted small">Al unirte a un grupo, tu profesor podrá ver tu avance y tus exámenes.</p>'}`;
-          g.querySelector('#jg').onsubmit = async e => { e.preventDefault(); try { await C().joinGroup(g.querySelector('#code').value); A.toast(`${I('check')} Te uniste al grupo`, 'ok'); loadGroups(false); } catch (err) { A.toast(esc(C().errMsg(err)), 'error'); } };
-          g.querySelectorAll('[data-leave]').forEach(b => b.onclick = () => A.modal('Salir del grupo', '<p>Tu profesor dejará de ver tu avance.</p>', [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Salir', cls: 'danger solid', onClick: async () => { await C().leaveGroup(b.dataset.leave); loadGroups(false); } }]));
+    function login(top) {
+      shell('Iniciar sesión', 'lock', `${top}<form id="f" novalidate>
+        ${field('em', 'Correo', inp('em', 'email', 'autocomplete="email" required'))}
+        ${field('pw', 'Contraseña', pwInp('pw', 'autocomplete="current-password" required'))}
+        <div id="m"></div><button class="btn primary" style="width:100%">${I('arrowRight')} Entrar</button></form>
+        <div class="row wrap" style="justify-content:space-between;margin-top:12px"><button class="linkbtn" data-go="recuperar">¿Olvidaste tu contraseña?</button><button class="linkbtn" data-go="entrar-codigo">Entrar con un código al correo</button></div>`,
+        `<span class="muted">¿No tienes cuenta?</span> <button class="linkbtn" data-go="crear">Crear una cuenta</button>`);
+      const f = box.querySelector('#f');
+      const last = pending.get(); if (last && last.email) f.em.value = last.email;
+      f.onsubmit = e => { e.preventDefault(); busy(f.querySelector('button.primary'), async () => {
+        const email = f.em.value.trim().toLowerCase(), pw = f.pw.value;
+        if (!emailOk(email)) return setMsg(box, 'em', 'bad', 'Escribe un correo válido.');
+        if (!pw) return setMsg(box, 'pw', 'bad', 'Escribe tu contraseña.');
+        try { await C().signIn(email, pw); pending.set(null); A.toast(`${I('check')} ¡Hola de nuevo!`, 'ok'); }
+        catch (err) {
+          const m = C().errMsg(err);
+          if (/confirmas tu correo/.test(m)) { pending.set({ mode: 'signup', email }); box.querySelector('#m').innerHTML = msgBox('warn', `${esc(m)} <button class="linkbtn" id="tov">Escribir el código</button>`); box.querySelector('#tov').onclick = () => go('verificar'); }
+          else box.querySelector('#m').innerHTML = msgBox('error', esc(m));
         }
-      } catch (err) { g.innerHTML = `<div class="alert error sm">${I('alert')}<div>${esc(C().errMsg(err))}</div></div>`; }
+      }); };
     }
 
-    async function groupReport(id, name, out) {
-      out.innerHTML = `<div class="loading"><div class="spinner"></div></div>`;
+    function signup(top) {
+      shell('Crear cuenta', 'users', `${top}<form id="f" novalidate>
+        ${field('dn', 'Tu nombre', inp('dn', 'text', 'maxlength="60" autocomplete="name" placeholder="Como quieres que te vean"'))}
+        ${field('un', 'Nombre de usuario', inp('un', 'text', 'maxlength="30" autocomplete="username" autocapitalize="off" placeholder="ej. osvaldo_q3"'), '3 a 30 letras, números, punto o guion bajo. Aparece en el ranking.')}
+        ${field('em', 'Correo', inp('em', 'email', 'autocomplete="email"'), 'Te enviaremos un código para confirmarlo.')}
+        ${field('pw', 'Contraseña', pwInp('pw', 'autocomplete="new-password"'), 'Mínimo 8 caracteres con letras y números.')}
+        ${field('pw2', 'Repite la contraseña', pwInp('pw2', 'autocomplete="new-password"'))}
+        <div id="m"></div><button class="btn primary" style="width:100%">${I('check')} Crear cuenta</button></form>`,
+        `<span class="muted">¿Ya tienes cuenta?</span> <button class="linkbtn" data-go="">Inicia sesión</button>`);
+      const f = box.querySelector('#f');
+      let unState = null, unTimer = null;
+      const checkUser = () => {
+        const u = f.un.value.trim(); clearTimeout(unTimer); unState = null;
+        if (!u) return setMsg(box, 'un', 'mut', '3 a 30 letras, números, punto o guion bajo. Aparece en el ranking.');
+        if (!userOk(u)) { unState = false; return setMsg(box, 'un', 'bad', u.length < 3 ? 'Muy corto: mínimo 3 caracteres.' : 'Solo letras sin acentos, números, punto ( . ) y guion bajo ( _ ).'); }
+        setMsg(box, 'un', 'mut', 'Revisando…');
+        unTimer = setTimeout(async () => { try { unState = await C().usernameAvailable(u); if (f.un.value.trim() === u) setMsg(box, 'un', unState ? 'ok' : 'bad', unState ? '¡Disponible!' : 'Ese nombre ya está ocupado.'); } catch (e) { unState = true; setMsg(box, 'un', 'mut', 'No se pudo revisar ahora; se comprobará al crear la cuenta.'); } }, 450);
+      };
+      f.un.addEventListener('input', checkUser);
+      if (!f.un.dataset.touched) f.dn.addEventListener('input', () => { if (!f.un.dataset.touched) { f.un.value = f.dn.value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_.]/g, '').slice(0, 30); checkUser(); } });
+      f.un.addEventListener('keydown', () => { f.un.dataset.touched = '1'; });
+      f.em.addEventListener('blur', () => { const v = f.em.value.trim(); if (v) setMsg(box, 'em', emailOk(v) ? 'ok' : 'bad', emailOk(v) ? 'Correo con formato correcto.' : 'Revisa el correo: falta algo (ej. nombre@gmail.com).'); });
+      const upd = meter(box, 'pw', () => [f.un.value, f.dn.value, f.em.value.split('@')[0]]);
+      const match = () => { if (!f.pw2.value) return setMsg(box, 'pw2', 'mut', ''); setMsg(box, 'pw2', f.pw2.value === f.pw.value ? 'ok' : 'bad', f.pw2.value === f.pw.value ? 'Coinciden.' : 'No coinciden.'); };
+      f.pw2.addEventListener('input', match); f.pw.addEventListener('input', match);
+      f.onsubmit = e => { e.preventDefault(); busy(f.querySelector('button.primary'), async () => {
+        const dn = f.dn.value.trim(), un = f.un.value.trim(), email = f.em.value.trim().toLowerCase();
+        let bad = false;
+        if (!dn) { setMsg(box, 'dn', 'bad', 'Escribe tu nombre.'); bad = true; }
+        if (!userOk(un)) { setMsg(box, 'un', 'bad', 'Elige un nombre de usuario válido.'); bad = true; }
+        else if (unState === false) { bad = true; }
+        if (!emailOk(email)) { setMsg(box, 'em', 'bad', 'Escribe un correo válido.'); bad = true; }
+        if (!upd().ok) bad = true;
+        if (f.pw.value !== f.pw2.value) { setMsg(box, 'pw2', 'bad', 'Las contraseñas no coinciden.'); bad = true; }
+        if (bad) { box.querySelector('#m').innerHTML = msgBox('error', 'Revisa los campos marcados en rojo.'); return; }
+        try {
+          if (unState === null) { const ok = await C().usernameAvailable(un); if (!ok) { setMsg(box, 'un', 'bad', 'Ese nombre ya está ocupado.'); return; } }
+          const r = await C().signUp({ email, password: f.pw.value, username: un, displayName: dn });
+          if (r.needsConfirm) { pending.set({ mode: 'signup', email }); cooldown.set('signup:' + email); go('verificar'); }
+          else { pending.set(null); A.toast(`${I('check')} ¡Cuenta creada! Bienvenido, ${esc(dn)}.`, 'ok'); }
+        } catch (err) {
+          const m = C().errMsg(err);
+          box.querySelector('#m').innerHTML = msgBox('error', esc(m) + (/ya tiene una cuenta/.test(m) ? ` <button class="linkbtn" data-go="">Iniciar sesión</button> · <button class="linkbtn" data-go="recuperar">Recuperar contraseña</button>` : ''));
+          box.querySelectorAll('#m [data-go]').forEach(b => b.onclick = () => { pending.set({ email }); go(b.dataset.go); });
+        }
+      }); };
+    }
+
+    function codeForm(title, icon, intro, email, type, onOk, resend, resendKey) {
+      shell(title, icon, `${intro}<form id="f" novalidate>
+        ${field('cd', 'Código de verificación', `<input class="input code-input" id="cd" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="000000">`, 'Revisa también la carpeta de spam o promociones.')}
+        <div id="m"></div><button class="btn primary" style="width:100%">${I('check')} Verificar</button></form>
+        <div class="row wrap" style="justify-content:space-between;margin-top:12px"><button class="linkbtn" id="rs">Reenviar código</button><button class="linkbtn" data-go="">Usar otro correo</button></div>`);
+      const f = box.querySelector('#f'); const rs = box.querySelector('#rs');
+      f.cd.focus();
+      f.cd.addEventListener('input', () => { f.cd.value = f.cd.value.replace(/\D/g, ''); if (f.cd.value.length >= 6) setMsg(box, 'cd', 'mut', ''); });
+      const tick = cdButton(rs, resendKey, 'Reenviar código');
+      rs.onclick = () => busy(rs, async () => { try { await resend(); cooldown.set(resendKey); box.querySelector('#m').innerHTML = msgBox('ok', `Te enviamos un código nuevo a <b>${esc(email)}</b>.`); } catch (err) { box.querySelector('#m').innerHTML = msgBox('error', esc(C().errMsg(err))); } }).then(tick);
+      f.onsubmit = e => { e.preventDefault(); busy(f.querySelector('button.primary'), async () => {
+        const code = f.cd.value.replace(/\D/g, '');
+        if (code.length < 6) return setMsg(box, 'cd', 'bad', 'El código tiene 6 dígitos.');
+        try { await C().verifyCode(email, code, type); onOk(); }
+        catch (err) { box.querySelector('#m').innerHTML = msgBox('error', esc(C().errMsg(err))); f.cd.select(); }
+      }); };
+    }
+
+    function verify(top, p) {
+      if (!p || !p.email) return go('crear');
+      codeForm('Confirma tu correo', 'check', `${top}<p>Te enviamos un código de 6 dígitos a <b>${esc(p.email)}</b>. Escríbelo aquí o abre el botón del correo <b>en este mismo navegador</b>.</p>`, p.email, 'email',
+        () => { pending.set(null); A.toast(`${I('check')} ¡Correo confirmado! Ya tienes tu cuenta.`, 'ok'); }, () => C().resendSignup(p.email), 'signup:' + p.email);
+    }
+
+    function forgot(top) {
+      const last = pending.get();
+      shell('Recuperar contraseña', 'refresh', `${top}<p class="muted">Escribe el correo de tu cuenta. Te enviaremos un código de 6 dígitos para crear una contraseña nueva.</p><form id="f" novalidate>
+        ${field('em', 'Correo', inp('em', 'email', 'autocomplete="email"'))}<div id="m"></div><button class="btn primary" style="width:100%">Enviar código</button></form>
+        <p class="small muted" style="margin-top:12px">¿Ya no tienes acceso a ese correo? No es posible recuperar la cuenta sin él; crea una nueva con otro correo.</p>`,
+        `<button class="linkbtn" data-go="">Volver a iniciar sesión</button>`);
+      const f = box.querySelector('#f'); if (last && last.email) f.em.value = last.email;
+      f.onsubmit = e => { e.preventDefault(); busy(f.querySelector('button.primary'), async () => {
+        const email = f.em.value.trim().toLowerCase();
+        if (!emailOk(email)) return setMsg(box, 'em', 'bad', 'Escribe un correo válido.');
+        const wait = cooldown.left('rec:' + email);
+        if (wait) { pending.set({ mode: 'recovery', email }); return go('codigo-clave'); }
+        try { await C().sendRecovery(email); cooldown.set('rec:' + email); pending.set({ mode: 'recovery', email }); go('codigo-clave'); }
+        catch (err) { box.querySelector('#m').innerHTML = msgBox('error', esc(C().errMsg(err))); }
+      }); };
+    }
+
+    function recoveryCode(top, p) {
+      if (!p || !p.email) return go('recuperar');
+      codeForm('Escribe el código', 'lock', `${top}<p>Si <b>${esc(p.email)}</b> tiene una cuenta, le llegó un código de 6 dígitos. Escríbelo para crear tu nueva contraseña.</p>`, p.email, 'recovery',
+        () => { pending.set(null); go('nueva-clave'); }, () => C().sendRecovery(p.email), 'rec:' + p.email);
+    }
+
+    function codeLogin(top) {
+      const p = pending.get();
+      if (p && p.mode === 'login') {
+        return codeForm('Entrar con código', 'lock', `${top}<p>Te enviamos un código de acceso a <b>${esc(p.email)}</b>.</p>`, p.email, 'email',
+          () => { pending.set(null); A.toast(`${I('check')} ¡Hola de nuevo!`, 'ok'); }, () => C().sendLoginCode(p.email), 'login:' + p.email);
+      }
+      shell('Entrar con un código', 'lock', `${top}<p class="muted">Si no recuerdas tu contraseña, te mandamos un código de un solo uso para entrar. Después puedes cambiarla en "Seguridad".</p><form id="f" novalidate>
+        ${field('em', 'Correo de tu cuenta', inp('em', 'email', 'autocomplete="email"'))}<div id="m"></div><button class="btn primary" style="width:100%">Enviar código</button></form>`,
+        `<button class="linkbtn" data-go="">Volver a iniciar sesión</button>`);
+      const f = box.querySelector('#f');
+      f.onsubmit = e => { e.preventDefault(); busy(f.querySelector('button.primary'), async () => {
+        const email = f.em.value.trim().toLowerCase();
+        if (!emailOk(email)) return setMsg(box, 'em', 'bad', 'Escribe un correo válido.');
+        try { if (!cooldown.left('login:' + email)) { await C().sendLoginCode(email); cooldown.set('login:' + email); } pending.set({ mode: 'login', email }); render(); }
+        catch (err) { const m = C().errMsg(err); box.querySelector('#m').innerHTML = msgBox('error', /No encontramos|Signups not allowed|not allowed/i.test(m + (err.message || '')) ? 'No hay ninguna cuenta con ese correo. Revisa que esté bien escrito o crea una cuenta.' : esc(m)); }
+      }); };
+    }
+
+    function newPassword(top) {
+      shell('Crea tu nueva contraseña', 'lock', `${top}<form id="f" novalidate>
+        ${field('pw', 'Nueva contraseña', pwInp('pw', 'autocomplete="new-password"'), 'Mínimo 8 caracteres con letras y números.')}
+        ${field('pw2', 'Repítela', pwInp('pw2', 'autocomplete="new-password"'))}<div id="m"></div><button class="btn primary" style="width:100%">Guardar contraseña</button></form>`);
+      const f = box.querySelector('#f'); const upd = meter(box, 'pw', () => [C().profile && C().profile.username]);
+      f.onsubmit = e => { e.preventDefault(); busy(f.querySelector('button.primary'), async () => {
+        if (!upd().ok) return;
+        if (f.pw.value !== f.pw2.value) return setMsg(box, 'pw2', 'bad', 'No coinciden.');
+        try { await C().setNewPassword(f.pw.value); A.toast(`${I('check')} Contraseña actualizada`, 'ok'); screen = null; location.hash = '#/cuenta'; render(); }
+        catch (err) { box.querySelector('#m').innerHTML = msgBox('error', esc(C().errMsg(err))); }
+      }); };
+    }
+
+    // ============================================================ con sesión
+    function dashboard(top) {
+      const c = C(), p = c.profile || {}, s = c.stats || {}, L = A.levelInfo();
+      box.innerHTML = `${top}<div class="acct-head card"><div class="row" style="gap:16px;margin:0">${A.elementCard(SQ.Elements.list.find(e => e.symbol === p.avatar_symbol) || L.el, true)}<div style="flex:1;min-width:0"><h2 style="margin:0">${esc(p.display_name || '')}</h2><div class="muted">@${esc(p.username || '')} · ${esc(c.user.email || '')}</div>
+        <div class="row wrap" style="margin:10px 0 0;gap:8px"><span class="chip">Nivel ${L.lvl} · ${esc(L.el.name)}</span><span class="chip">${A.progress.xp || 0} XP</span><span class="chip">${I('sparkles', 14)} ${A.wildcards()} comodines</span><span class="chip">${I('flame', 14)} ${s.current_streak || A.streak()} días</span></div></div></div></div><div id="tabs"></div>`;
+      A.tabs(box.querySelector('#tabs'), [
+        { id: 'ranking', label: 'Ranking semanal', icon: 'trophy', render: rankingTab },
+        { id: 'logros', label: 'Logros', icon: 'star', render: achievementsTab },
+        { id: 'perfil', label: 'Perfil', icon: 'users', render: profileTab },
+        { id: 'mols', label: 'Moléculas', icon: 'lab', render: moleculesTab },
+        { id: 'seg', label: 'Seguridad', icon: 'lock', render: securityTab }
+      ], null, params[0] && params[0] !== 'nueva-clave' ? params[0] : 'ranking');
+    }
+
+    async function rankingTab(b) {
+      b.innerHTML = `<div class="card"><div class="card-head"><span class="ch-ic">${I('trophy')}</span><h3>Ranking de esta semana</h3><span class="sp"></span><span class="card-sub">se reinicia cada lunes</span></div><div id="rk"><div class="loading"><div class="spinner"></div></div></div><p class="hint">${I('info', 14)} Cuenta la XP ganada desde el lunes: ejercicios, exámenes y retos diarios. Puedes ocultarte en "Perfil".</p></div>`;
       try {
-        const rows = await C().groupProgress(id);
-        const csv = () => {
-          const head = ['Alumno', 'Usuario', 'XP', 'Ejercicios', 'Correctos', 'Racha', 'Promedio exámenes'];
-          const lines = [head].concat(rows.map(r => [r.display_name, r.username, r.total_xp, r.attempts, r.correct, r.current_streak, r.avg_exam_grade == null ? '' : r.avg_exam_grade]));
-          return '﻿' + lines.map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-        };
-        out.innerHTML = `<div class="section-title" style="margin-top:16px"><h2 style="font-size:1.05rem">Avance de ${esc(name)}</h2><span class="spacer"></span><button class="btn soft sm" id="csv">${I('download', 15)} Descargar CSV</button></div>
-          ${rows.length ? `<table class="tbl"><tr><th>Alumno</th><th>XP</th><th>Ejercicios</th><th>Aciertos</th><th>Racha</th><th>Prom. exámenes</th></tr>${rows.map(r => `<tr><td><b>${esc(r.display_name)}</b> <span class="muted small">@${esc(r.username)}</span></td><td>${r.total_xp}</td><td>${r.attempts}</td><td>${r.attempts ? Math.round(r.correct / r.attempts * 100) + ' %' : '—'}</td><td>${r.current_streak}</td><td>${r.avg_exam_grade == null ? '—' : Number(r.avg_exam_grade).toFixed(1)}</td></tr>`).join('')}</table>` : '<p class="muted">Todavía no hay alumnos en este grupo.</p>'}`;
-        out.querySelector('#csv').onclick = () => SQ.Render.saveBlob(new Blob([csv()], { type: 'text/csv;charset=utf-8' }), `avance-${name.replace(/\W+/g, '_')}.csv`);
-      } catch (err) { out.innerHTML = `<div class="alert error sm">${I('alert')}<div>${esc(C().errMsg(err))}</div></div>`; }
+        const rows = await C().ranking(20);
+        b.querySelector('#rk').innerHTML = rows.length ? rows.map(r => `<div class="rank-row ${r.is_me ? 'me' : ''}"><span class="pos">${r.pos <= 3 ? ['🥇', '🥈', '🥉'][r.pos - 1] : r.pos}</span><span class="av">${esc(r.avatar_symbol)}</span><span><b>${esc(r.display_name)}</b> <span class="muted small">@${esc(r.username)}</span></span><span class="chip">Nv ${r.level}</span><span class="xp">${r.week_xp} XP</span></div>`).join('') : `<div class="empty">${I('trophy', 40, { sw: 1.4 })}<p>Nadie ha ganado XP esta semana. ¡Sé el primero! Resuelve el <a href="#/reto">reto diario</a>.</p></div>`;
+      } catch (err) { b.querySelector('#rk').innerHTML = msgBox('error', esc(C().errMsg(err))); }
     }
 
-    async function loadMolecules() {
-      const m = box.querySelector('#mols'); if (!m) return;
+    async function achievementsTab(b) {
+      b.innerHTML = `<div class="card"><div id="ach"><div class="loading"><div class="spinner"></div></div></div></div>`;
+      try {
+        const all = await C().achievementsCatalog(); const mine = new Set(A.progress.achievements || []);
+        b.querySelector('#ach').innerHTML = `<div class="ach-grid">${all.map(a => `<div class="ach ${mine.has(a.code) ? 'on' : ''}"><span class="ach-ic">${I(mine.has(a.code) ? 'trophy' : 'lock', 22)}</span><b>${esc(a.name)}</b><span>${esc(a.description)}</span><small>+${a.xp_reward} XP</small></div>`).join('')}</div>`;
+      } catch (err) { b.querySelector('#ach').innerHTML = msgBox('error', esc(C().errMsg(err))); }
+    }
+
+    function profileTab(b) {
+      const p = C().profile || {}, L = A.levelInfo();
+      b.innerHTML = `<div class="grid2"><div class="card"><div class="card-head"><span class="ch-ic">${I('users')}</span><h3>Datos públicos</h3></div><form id="pf" novalidate>
+        ${field('dn', 'Nombre visible', inp('dn', 'text', `maxlength="60" value="${esc(p.display_name || '')}"`))}
+        <div class="kv"><span>Usuario</span><b>@${esc(p.username || '')}</b></div>
+        <label class="check-row"><input type="checkbox" id="rk" ${p.show_in_ranking ? 'checked' : ''}> Aparecer en el ranking semanal</label>
+        <div id="m"></div><button class="btn primary">Guardar</button></form></div>
+        <div class="card"><div class="card-head"><span class="ch-ic">${I('atom')}</span><h3>Tu avatar</h3><span class="sp"></span><span class="card-sub">desbloqueas un elemento por nivel</span></div>
+        <div class="avatar-grid">${SQ.Elements.list.slice().sort((a, b2) => a.z - b2.z).map(e => `<button data-s="${e.symbol}" class="${p.avatar_symbol === e.symbol ? 'sel' : ''}" ${e.z > L.lvl ? 'disabled' : ''} title="${esc(e.name)}${e.z > L.lvl ? ` · se desbloquea en el nivel ${e.z}` : ''}">${esc(e.symbol)}</button>`).join('')}</div></div></div>`;
+      b.querySelectorAll('.avatar-grid button:not(:disabled)').forEach(x => x.onclick = async () => {
+        try { await C().updateProfile({ avatar_symbol: x.dataset.s }); b.querySelectorAll('.avatar-grid .sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); A.updateHud(); A.toast(`${I('check')} Avatar: ${esc(x.title.split(' ·')[0])}`, 'ok'); }
+        catch (err) { A.toast(esc(C().errMsg(err)), 'error'); }
+      });
+      const f = b.querySelector('#pf');
+      f.onsubmit = e => { e.preventDefault(); busy(f.querySelector('button'), async () => {
+        const dn = f.dn.value.trim(); if (!dn) return setMsg(b, 'dn', 'bad', 'El nombre no puede quedar vacío.');
+        try { await C().updateProfile({ display_name: dn, show_in_ranking: f.rk.checked }); b.querySelector('#m').innerHTML = msgBox('ok', 'Guardado.'); A.updateHud(); }
+        catch (err) { b.querySelector('#m').innerHTML = msgBox('error', esc(C().errMsg(err))); }
+      }); };
+    }
+
+    async function moleculesTab(b) {
+      b.innerHTML = `<div class="card"><div id="mols"><div class="loading"><div class="spinner"></div></div></div></div>`;
+      const m = b.querySelector('#mols');
       try {
         const list = await C().listMolecules();
-        if (!list.length) { m.innerHTML = `<p class="muted">Aún no guardas moléculas. En el laboratorio usa el botón ${I('save', 15)} "Guardar en mi cuenta".</p>`; return; }
-        m.innerHTML = `<div class="mol-grid">${list.map(x => { let svg = ''; try { svg = SQ.Render.svg(SQ.Molecule.fromJSON(x.structure), { maxW: 190, maxH: 130 }); } catch (e) { /* estructura dañada */ } return `<div class="mol-card"><div class="clickable" data-open="${x.id}">${svg}</div><div class="cap">${esc(x.title)}</div><div class="row" style="justify-content:center;margin:4px 0 0"><button class="btn ghost sm" data-open="${x.id}">${I('lab', 14)} Abrir</button><button class="btn ghost sm" data-del="${x.id}">${I('trash', 14)}</button></div></div>`; }).join('')}</div>`;
-        m.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const x = list.find(y => y.id === b.dataset.open); A.openInBuilder(SQ.Molecule.fromJSON(x.structure)); });
-        m.querySelectorAll('[data-del]').forEach(b => b.onclick = () => A.modal('Borrar molécula', '<p>Se borrará de tu cuenta. No se puede deshacer.</p>', [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Borrar', cls: 'danger solid', onClick: async () => { await C().deleteMolecule(b.dataset.del); loadMolecules(); } }]));
-      } catch (err) { m.innerHTML = `<div class="alert error sm">${I('alert')}<div>${esc(C().errMsg(err))}</div></div>`; }
+        if (!list.length) { m.innerHTML = `<div class="empty">${I('lab', 40, { sw: 1.4 })}<p>Aún no guardas moléculas. En el <a href="#/constructor">laboratorio</a> usa "Guardar en mi cuenta".</p></div>`; return; }
+        m.innerHTML = `<div class="mol-grid">${list.map(x => { let svg = ''; try { svg = SQ.Render.svg(SQ.Molecule.fromJSON(x.structure), { maxW: 190, maxH: 130 }); } catch (e) { svg = '<p class="muted small">Sin vista previa</p>'; } return `<div class="mol-card">${svg}<div class="cap">${esc(x.title)}</div><div class="row" style="justify-content:center;margin:4px 0 0"><button class="btn ghost sm" data-open="${x.id}">${I('lab', 14)} Abrir</button><button class="btn ghost sm" data-del="${x.id}" aria-label="Borrar">${I('trash', 14)}</button></div></div>`; }).join('')}</div>`;
+        m.querySelectorAll('[data-open]').forEach(x => x.onclick = () => { const it = list.find(y => y.id === x.dataset.open); try { A.openInBuilder(SQ.Molecule.fromJSON(it.structure)); } catch (e) { A.toast('No se pudo abrir esa molécula', 'error'); } });
+        m.querySelectorAll('[data-del]').forEach(x => x.onclick = () => A.modal('Borrar molécula', '<p>Se borrará de tu cuenta. No se puede deshacer.</p>', [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Borrar', cls: 'danger solid', onClick: async () => { try { await C().deleteMolecule(x.dataset.del); moleculesTab(b); } catch (err) { A.toast(esc(C().errMsg(err)), 'error'); } } }]));
+      } catch (err) { m.innerHTML = msgBox('error', esc(C().errMsg(err))); }
     }
+
+    function securityTab(b) {
+      const c = C(), p = c.profile || {};
+      b.innerHTML = `<div class="grid2">
+        <div class="card"><div class="card-head"><span class="ch-ic">${I('lock')}</span><h3>Cambiar contraseña</h3></div><form id="cp" novalidate>
+          ${field('cur', 'Contraseña actual', pwInp('cur', 'autocomplete="current-password"'), '¿No la recuerdas? Cierra sesión y usa "¿Olvidaste tu contraseña?".')}
+          ${field('np', 'Nueva contraseña', pwInp('np', 'autocomplete="new-password"'), 'Mínimo 8 caracteres con letras y números.')}
+          ${field('np2', 'Repite la nueva', pwInp('np2', 'autocomplete="new-password"'))}<div id="m1"></div><button class="btn primary">Cambiar contraseña</button></form></div>
+        <div class="card"><div class="card-head"><span class="ch-ic">${I('info')}</span><h3>Cambiar correo</h3></div><form id="ce" novalidate>
+          <p class="muted small">Correo actual: <b>${esc(c.user.email)}</b>${c.user.new_email ? `<br>Pendiente de confirmar: <b>${esc(c.user.new_email)}</b>` : ''}</p>
+          ${field('ne', 'Nuevo correo', inp('ne', 'email', 'autocomplete="email"'), 'Te llegará un enlace de confirmación (revisa ambos correos).')}<div id="m2"></div><button class="btn soft">Cambiar correo</button></form>
+          <hr class="sep"><div class="card-head"><span class="ch-ic">${I('arrowLeft')}</span><h3>Sesiones</h3></div>
+          <div class="row wrap"><button class="btn ghost" id="out">Cerrar sesión aquí</button><button class="btn ghost" id="outall">Cerrar sesión en todos mis dispositivos</button></div>
+          <p class="hint">Úsalo si entraste en una computadora prestada o crees que alguien más usa tu cuenta.</p></div>
+        <div class="card"><div class="card-head"><span class="ch-ic">${I('download')}</span><h3>Tus datos</h3></div><p class="muted">Descarga todo lo que la app guarda de ti (progreso, exámenes, retos, moléculas) en un archivo JSON.</p><button class="btn soft" id="exp">${I('download', 16)} Descargar mis datos</button></div>
+        <div class="card danger-zone"><div class="card-head"><span class="ch-ic" style="color:var(--bad)">${I('trash')}</span><h3>Borrar mi cuenta</h3></div><p class="muted">Se borran para siempre tu cuenta, tu progreso, tus retos y tus moléculas. Tu avance local en este navegador no se toca.</p>
+          ${field('dc', `Escribe <b>${esc(p.username || '')}</b> para confirmar`, inp('dc', 'text', 'autocomplete="off"'))}<div id="m3"></div><button class="btn danger solid" id="del" disabled>Borrar mi cuenta</button></div></div>`;
+      wire(b);
+      const cp = b.querySelector('#cp'); const upd = meter(b, 'np', () => [p.username, p.display_name]);
+      cp.onsubmit = e => { e.preventDefault(); busy(cp.querySelector('button.primary'), async () => {
+        if (!cp.cur.value) return setMsg(b, 'cur', 'bad', 'Escribe tu contraseña actual.');
+        if (!upd().ok) return;
+        if (cp.np.value === cp.cur.value) return setMsg(b, 'np', 'bad', 'La nueva debe ser distinta de la actual.');
+        if (cp.np.value !== cp.np2.value) return setMsg(b, 'np2', 'bad', 'No coinciden.');
+        try { await c.changePassword(cp.cur.value, cp.np.value); cp.reset(); b.querySelector('#m1').innerHTML = msgBox('ok', 'Listo: tu contraseña se cambió.'); }
+        catch (err) { if (err.code === 'wrong_current') setMsg(b, 'cur', 'bad', 'La contraseña actual no es correcta.'); else b.querySelector('#m1').innerHTML = msgBox('error', esc(c.errMsg(err))); }
+      }); };
+      const ce = b.querySelector('#ce');
+      ce.onsubmit = e => { e.preventDefault(); busy(ce.querySelector('button'), async () => {
+        const ne = ce.ne.value.trim().toLowerCase();
+        if (!emailOk(ne)) return setMsg(b, 'ne', 'bad', 'Escribe un correo válido.');
+        if (ne === c.user.email) return setMsg(b, 'ne', 'bad', 'Es el mismo correo que ya tienes.');
+        try { await c.changeEmail(ne); b.querySelector('#m2').innerHTML = msgBox('ok', `Te enviamos un enlace a <b>${esc(ne)}</b> (y un aviso a tu correo actual). El cambio se aplica al confirmar.`); }
+        catch (err) { b.querySelector('#m2').innerHTML = msgBox('error', esc(c.errMsg(err))); }
+      }); };
+      b.querySelector('#out').onclick = async () => { await c.signOut(false); A.toast('Sesión cerrada'); };
+      b.querySelector('#outall').onclick = () => A.modal('Cerrar sesión en todos lados', '<p>Se cerrará tu sesión en todos los navegadores y dispositivos, incluido este.</p>', [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Cerrar todas', cls: 'primary', onClick: async () => { await c.signOut(true); A.toast('Sesiones cerradas'); } }]);
+      b.querySelector('#exp').onclick = e => busy(e.currentTarget, async () => { try { const d = await c.exportData(); SQ.Render.saveBlob(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }), `mis-datos-quimica3-${A.today()}.json`); } catch (err) { A.toast(esc(c.errMsg(err)), 'error'); } });
+      const dc = b.querySelector('#dc'), del = b.querySelector('#del');
+      dc.oninput = () => { del.disabled = dc.value.trim().toLowerCase() !== String(p.username || '').toLowerCase(); };
+      del.onclick = () => A.modal('¿Borrar tu cuenta para siempre?', '<p>Esta acción no se puede deshacer.</p>', [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Sí, borrar', cls: 'danger solid', onClick: async () => { try { await c.deleteAccount(); A.toast('Tu cuenta fue borrada'); } catch (err) { b.querySelector('#m3').innerHTML = msgBox('error', esc(c.errMsg(err))); } } }]);
+    }
+
+    off = C().on(() => { const st = C().status + (C().user ? C().user.id : ''); if (st !== lastStatus) { lastStatus = st; render(); } });
+    C().init().then(render);
+    render();
   });
 })(typeof window !== 'undefined' ? window : globalThis);

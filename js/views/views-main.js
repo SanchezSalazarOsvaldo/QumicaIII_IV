@@ -70,9 +70,10 @@
         <div><h1>Química III</h1>
         <p>Arma moléculas, estudia cada reacción con ejemplos dibujados y practica con ejercicios que nunca se repiten. Programa del NMS del IPN y La Liga Química.</p>
         <div class="row wrap" style="margin-top:18px"><a class="btn lg white" href="#/constructor">${I('lab')} Abrir el laboratorio</a><a class="btn lg glass" href="#/practica">${I('target')} Practicar</a><a class="btn lg glass" href="#/examen">${I('exam')} Simulacro</a></div>
-        <div class="hero-stats"><div><b>${tot}</b><span>ejercicios resueltos</span></div><div><b>${A.streak()}</b><span>días seguidos</span></div><div><b>Nivel ${L.lvl}</b><span>${A.progress.xp || 0} XP</span></div><div><b>${lastExam ? lastExam.grade.toFixed(1) : '—'}</b><span>último examen</span></div></div></div>
+        <div class="hero-stats"><div><b>${tot}</b><span>ejercicios resueltos</span></div><div><b>${A.streak()}</b><span>días seguidos</span></div><div><b>${esc(L.el.symbol)} · Nivel ${L.lvl}</b><span>${esc(L.el.name)} · ${A.progress.xp || 0} XP</span></div><div><b>${lastExam ? lastExam.grade.toFixed(1) : '—'}</b><span>último examen</span></div></div></div>
         ${HERO_ART}
       </section>
+      <div class="section-title">${I('sun', 20)}<h2>Hoy</h2></div>${SQ.Views.todayCards ? SQ.Views.todayCards() : ''}
       <div class="section-title">${I('grid', 20)}<h2>Temas del curso</h2></div>
       <div class="topic-grid">${TOPIC_CARDS.map(([id, t, d, u, topic]) => { const p = pct(topic || id); const c = SQ.Themes[id].color; return `<a class="tcard" href="#/${id}" style="--tc:${c}">${SQ.Badge(id, 46)}<div class="tc-body"><span class="tc-unit">${u}</span><b>${t}</b><p>${d}</p></div>${SQ.Visuals.ring(p, 46, Math.round(p * 100) + '%', 'var(--brand)', 5)}</a>`; }).join('')}</div>
       <div class="section-title" style="margin-top:26px">${I('calendar', 20)}<h2>Plan de estudio del semestre</h2><span class="muted small">Marca lo que ya estudiaste</span></div>
@@ -336,20 +337,33 @@
 
   // ------------------------------------------------------------------ PROGRESO
   A.registerView('progreso', el => {
-    A.pageHead(el, 'progreso', 'Mi progreso', 'Tu desempeño por tema, nivel y exámenes. Todo se guarda en este navegador.');
+    A.pageHead(el, 'progreso', 'Mi progreso', A.isCloud() ? 'Tu desempeño por tema, tu colección de elementos y tus exámenes, sincronizados con tu cuenta.' : 'Tu desempeño por tema, tu colección de elementos y tus exámenes. Se guarda en este navegador; crea una cuenta para no perderlo.');
     const T = SQ.Generators.TOPICS;
     const L = A.levelInfo();
     const tot = Object.values(A.progress.topics).reduce((s, t) => s + t.attempts, 0);
     const ok = Object.values(A.progress.topics).reduce((s, t) => s + t.correct, 0);
     // actividad de las últimas 5 semanas
     const days = []; const d = new Date(); d.setDate(d.getDate() - 34);
-    for (let i = 0; i < 35; i++) { const k = d.toISOString().slice(0, 10); days.push([k, A.progress.days[k] || 0]); d.setDate(d.getDate() + 1); }
+    for (let i = 0; i < 35; i++) { const k = A.localDate(d); days.push([k, A.progress.days[k] || 0]); d.setDate(d.getDate() + 1); }
     const maxD = Math.max(1, ...days.map(x => x[1]));
     const heat = `<svg viewBox="0 0 ${35 * 0 + 7 * 22} ${5 * 22}" style="width:100%;max-width:220px">${days.map(([k, n], i) => `<rect x="${(i % 7) * 22}" y="${Math.floor(i / 7) * 22}" width="18" height="18" rx="4" fill="${n ? `color-mix(in srgb, var(--tc) ${25 + 75 * n / maxD}%, var(--panel-3))` : 'var(--panel-3)'}"><title>${k}: ${n}</title></rect>`).join('')}</svg>`;
     const ex = A.progress.exams.slice().reverse();
-    el.insertAdjacentHTML('beforeend', `<div class="grid3">
-      <div class="card" style="text-align:center">${SQ.Visuals.ring(L.pct, 110, 'Nv ' + L.lvl, 'var(--brand)', 9)}<div style="margin-top:8px"><b>${A.progress.xp || 0} XP</b><div class="small muted">${L.need - L.into} XP para el nivel ${L.lvl + 1}</div></div></div>
-      <div class="card"><div class="stats" style="margin:0"><div class="stat"><span>Ejercicios</span><b>${tot}</b></div><div class="stat"><span>Correctos</span><b>${ok}</b></div><div class="stat"><span>Racha</span><b>${A.streak()} días</b></div><div class="stat"><span>Exámenes</span><b>${A.progress.exams.length}</b></div></div></div>
+    const coll = SQ.Elements.list.map(e => {
+      let row = e.period, col = e.group; if (e.series) { row = e.period + 3; col = 3 + (e.z - (e.period === 6 ? 57 : 89)); }
+      const cls = e.z < L.lvl ? 'on' : e.z === L.lvl ? 'cur' : e.z === L.lvl + 1 ? 'next' : '';
+      return `<span class="ce ${cls}" style="grid-row:${row};grid-column:${col}" title="${esc(e.name)} · nivel ${e.z}">${e.symbol}</span>`;
+    }).join('');
+    // XP de los últimos 14 días
+    const last = []; const d2 = new Date(); d2.setDate(d2.getDate() - 13);
+    for (let i = 0; i < 14; i++) { const k = A.localDate(d2); last.push([k, A.progress.days[k] || 0, d2.toLocaleDateString('es-MX', { weekday: 'narrow' })]); d2.setDate(d2.getDate() + 1); }
+    const mx = Math.max(1, ...last.map(x => x[1]));
+    const bars = `<svg viewBox="0 0 280 110" style="width:100%">${last.map(([k, n, w], i) => `<rect x="${i * 20 + 3}" y="${88 - n / mx * 78}" width="14" height="${Math.max(2, n / mx * 78)}" rx="3" fill="${n ? 'var(--brand)' : 'var(--panel-3)'}"><title>${k}: ${n} ejercicios</title></rect><text x="${i * 20 + 10}" y="104" text-anchor="middle" font-size="9" fill="var(--muted)">${w}</text>`).join('')}</svg>`;
+    el.insertAdjacentHTML('beforeend', `<div class="card"><div class="levelup">${A.elementCard(L.el, true)}<div style="flex:1;min-width:0"><h2 style="margin:0">Nivel ${L.lvl}: ${esc(L.el.name)}</h2><p class="muted" style="margin:4px 0 8px">${L.lvl >= 118 ? '¡Completaste la tabla periódica!' : `Te faltan <b>${L.need - L.into} XP</b> para desbloquear el <b>${esc(L.next.name.toLowerCase())}</b> (${esc(L.next.symbol)}).`}</p><div class="bar" style="height:10px"><i style="width:${Math.round(L.pct * 100)}%;background:var(--brand)"></i></div>
+        <details class="acc" style="margin-top:12px"><summary>${I('info', 16)} ¿Para qué sirve la experiencia? <span class="chev">${I('chevDown', 16)}</span></summary><div class="acc-body"><ul class="lv-list"><li>${I('atom', 16)} Cada nivel es un elemento: llenas tu tabla periódica (nivel 6 = carbono, 8 = oxígeno…).</li><li>${I('sparkles', 16)} Cada nivel te da <b>1 comodín</b>: en exámenes y retos quita dos opciones incorrectas o te da una pista sin penalización.</li><li>${I('users', 16)} Con cuenta, usas cualquier elemento desbloqueado como avatar y compites en el ranking semanal.</li><li>${I('star', 16)} Ganas XP con cada ejercicio (10 × puntaje), con el reto diario (hasta 40) y con logros.</li></ul></div></details></div></div></div>
+      <div class="card"><div class="card-head"><span class="ch-ic">${I('grid', 18)}</span><h3>Tu tabla periódica</h3><span class="sp"></span><span class="card-sub">${L.lvl} de 118 elementos</span></div><div class="coll">${coll}</div></div>
+      <div class="grid3">
+      <div class="card"><div class="card-head"><span class="ch-ic">${I('chart', 18)}</span><h3>Últimos 14 días</h3></div>${bars}</div>
+      <div class="card"><div class="stats" style="margin:0"><div class="stat"><span>Ejercicios</span><b>${tot}</b></div><div class="stat"><span>Correctos</span><b>${ok}</b></div><div class="stat"><span>Racha</span><b>${A.streak()} ${A.streak() === 1 ? "día" : "días"}</b></div><div class="stat"><span>Exámenes</span><b>${A.progress.exams.length}</b></div></div></div>
       <div class="card"><div class="card-head"><span class="ch-ic">${I('calendar', 18)}</span><h3>Actividad</h3><span class="sp"></span><span class="card-sub">5 semanas</span></div>${heat}</div></div>
       <div class="section-title" style="margin-top:20px">${I('chart', 20)}<h2>Por tema</h2></div>
       <div class="topic-grid">${Object.keys(T).map(id => { const t = A.progress.topics[id] || { attempts: 0, points: 0, correct: 0 }; const p = t.attempts ? t.points / t.attempts : 0; const c = SQ.Themes[id].color; return `<a class="tcard" href="#/practica/${id}" style="--tc:${c}">${SQ.Visuals.ring(p, 50, Math.round(p * 100) + '%', 'var(--brand)', 5)}<div class="tc-body"><span class="tc-unit">${esc(T[id].unit)}</span><b>${esc(T[id].name)}</b><p>${t.attempts} intentos · ${t.correct} correctos</p></div></a>`; }).join('')}</div>

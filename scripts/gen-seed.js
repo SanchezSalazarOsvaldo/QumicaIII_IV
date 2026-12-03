@@ -27,13 +27,19 @@ out += `insert into public.study_plan_weeks (week_no, title) values\n${SQ.Plan.m
 const items = [];
 SQ.Plan.forEach((w, i) => w.topics.forEach((t, j) => items.push(`  (${i + 1}, ${j + 1}, ${q(t)})`)));
 out += `insert into public.study_plan_items (week_no, position, description) values\n${items.join(',\n')}\non conflict (week_no, position) do update set description = excluded.description;\n\n`;
+out += `insert into public.chemical_elements (z, symbol, name) values\n${SQ.Elements.list.slice().sort((a, b) => a.z - b.z).map(e => `  (${e.z}, ${q(e.symbol)}, ${q(e.name)})`).join(',\n')}\non conflict (z) do update set symbol = excluded.symbol, name = excluded.name;\n\n`;
 out += `insert into public.achievements (code, name, description, xp_reward) values
   ('primer_ejercicio', 'Primer paso', 'Resolviste tu primer ejercicio.', 10),
   ('cien_ejercicios', 'Constancia', 'Resolviste 100 ejercicios.', 100),
   ('primer_examen', 'A prueba', 'Terminaste tu primer examen.', 20),
   ('examen_diez', 'Diez perfecto', 'Sacaste 10 en un examen.', 100),
   ('todos_los_temas', 'Curso completo', 'Acertaste al menos un ejercicio de cada tema.', 80),
-  ('racha_7', 'Semana completa', 'Estudiaste 7 días seguidos.', 50)
+  ('racha_7', 'Semana completa', 'Estudiaste 7 días seguidos.', 50),
+  ('primer_reto', 'Retador', 'Completaste tu primer reto diario.', 15),
+  ('reto_perfecto', 'Reto perfecto', 'Acertaste las 5 preguntas de un reto diario.', 40),
+  ('nivel_carbono', 'Hecho de carbono', 'Llegaste al nivel 6 (carbono).', 30),
+  ('nivel_neon', 'Brillas como el neón', 'Llegaste al nivel 10 (neón).', 60),
+  ('coleccionista', 'Coleccionista', 'Guardaste 5 moléculas en tu cuenta.', 25)
 on conflict (code) do update set name = excluded.name, description = excluded.description, xp_reward = excluded.xp_reward;\n\ncommit;\n`;
 fs.writeFileSync(path.join(ROOT, 'supabase/seed.sql'), out);
-console.log('supabase/seed.sql:', kinds.length, 'tipos de ejercicio,', items.length, 'actividades del plan');
+console.log('supabase/seed.sql:', kinds.length, 'tipos de ejercicio,', items.length, 'actividades del plan,', SQ.Elements.list.length, 'elementos');

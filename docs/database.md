@@ -1,6 +1,8 @@
 # Base de datos (Supabase / PostgreSQL)
 
-Migraciones en `supabase/migrations/`, catálogos en `supabase/seed.sql` (se genera con `node scripts/gen-seed.js`).
+- **Migraciones:** `supabase/migrations/` (ejecútalas en orden).
+- **Catálogos:** `supabase/seed.sql`, generado con `node scripts/gen-seed.js`.
+- **Borrar versiones anteriores:** `supabase/reset.sql`.
 
 ## Diagrama entidad-relación
 
@@ -8,11 +10,7 @@ Migraciones en `supabase/migrations/`, catálogos en `supabase/seed.sql` (se gen
 erDiagram
   AUTH_USERS ||--|| PROFILES : "1 a 1"
   PROFILES ||--|| USER_SETTINGS : tiene
-  SCHOOLS |o--o{ PROFILES : pertenece
-  SCHOOLS |o--o{ CLASS_GROUPS : pertenece
-  PROFILES ||--o{ CLASS_GROUPS : "profesor de"
-  CLASS_GROUPS ||--o{ GROUP_MEMBERS : contiene
-  PROFILES ||--o{ GROUP_MEMBERS : "alumno en"
+  CHEMICAL_ELEMENTS ||--o{ PROFILES : "avatar"
   PROFILES ||--o{ EXERCISE_ATTEMPTS : resuelve
   PROFILES ||--o{ EXAMS : presenta
   EXAMS ||--o{ EXERCISE_ATTEMPTS : "preguntas"
@@ -24,6 +22,8 @@ erDiagram
   DIFFICULTY_LEVELS ||--o{ EXERCISE_ATTEMPTS : nivel
   ANSWER_TYPES ||--o{ EXERCISE_ATTEMPTS : "forma de respuesta"
   DIFFICULTY_LEVELS ||--o{ USER_SETTINGS : "nivel por defecto"
+  PROFILES ||--o{ DAILY_CHALLENGE_RESULTS : juega
+  PROFILES ||--o{ WILDCARD_USES : usa
   STUDY_PLAN_WEEKS ||--o{ STUDY_PLAN_ITEMS : contiene
   STUDY_PLAN_WEEKS ||--o{ STUDY_PLAN_PROGRESS : ""
   PROFILES ||--o{ STUDY_PLAN_PROGRESS : marca
@@ -34,114 +34,87 @@ erDiagram
   PROFILES { uuid id PK "= auth.users.id"
     citext username UK
     text display_name
-    user_role role "alumno | profesor | admin"
-    uuid school_id FK }
+    text avatar_symbol FK
+    bool show_in_ranking }
+  CHEMICAL_ELEMENTS { smallint z PK "nivel que lo desbloquea"
+    text symbol UK
+    text name }
   USER_SETTINGS { uuid user_id PK,FK
     formula_mode formula_mode
     ui_theme theme
     bool exact_temp
     text default_level FK
     smallint daily_goal }
-  SCHOOLS { uuid id PK
-    text cct UK
-    text name }
-  CLASS_GROUPS { uuid id PK
-    uuid teacher_id FK
-    uuid school_id FK
-    text name
-    text school_year
-    text join_code UK }
-  GROUP_MEMBERS { uuid group_id PK,FK
-    uuid student_id PK,FK
-    timestamptz joined_at }
-  COURSE_UNITS { text code PK
-    text name }
-  TOPICS { text code PK
-    text unit_code FK
-    text name }
-  EXERCISE_KINDS { text topic_code PK,FK
-    text code PK
-    text name }
-  DIFFICULTY_LEVELS { text code PK
-    text name }
-  ANSWER_TYPES { text code PK
-    text name }
-  EXAMS { uuid id PK
-    uuid user_id FK
-    text preset_code
-    text label
-    exam_mode mode
-    text level_code FK "null = mixto"
-    smallint time_limit_min
-    timestamptz started_at
-    timestamptz finished_at }
-  EXAM_TOPICS { uuid exam_id PK,FK
-    text topic_code PK,FK }
   EXERCISE_ATTEMPTS { bigint id PK
     uuid user_id FK
     text topic_code FK
     text kind_code FK
     text level_code FK
     text answer_type FK
-    uuid exam_id FK "null = práctica libre"
+    uuid exam_id FK "null = práctica"
     smallint question_no
-    text prompt_text
-    text user_answer
-    text correct_answer
     numeric score "0 a 1"
     bool used_hint
     bool revealed
-    int xp_earned "lo calcula el servidor"
-    timestamptz created_at }
-  STUDY_PLAN_WEEKS { smallint week_no PK
-    text title }
-  STUDY_PLAN_ITEMS { smallint week_no PK,FK
-    smallint position PK
-    text description }
-  STUDY_PLAN_PROGRESS { uuid user_id PK,FK
-    smallint week_no PK,FK
-    timestamptz completed_at }
-  ACHIEVEMENTS { text code PK
-    text name
-    int xp_reward }
-  USER_ACHIEVEMENTS { uuid user_id PK,FK
-    text achievement_code PK,FK
-    timestamptz earned_at }
+    int xp_earned "lo calcula el servidor" }
+  EXAMS { uuid id PK
+    uuid user_id FK
+    text label
+    exam_mode mode
+    text level_code FK "null = mixto"
+    timestamptz started_at
+    timestamptz finished_at }
+  DAILY_CHALLENGE_RESULTS { uuid user_id PK,FK
+    date challenge_date PK
+    smallint correct
+    smallint total
+    int seconds }
+  WILDCARD_USES { bigint id PK
+    uuid user_id FK
+    wildcard_context context
+    timestamptz used_at }
   SAVED_MOLECULES { uuid id PK
     uuid user_id FK
     text title "único por usuario"
     text formula
-    jsonb structure
-    bool is_public }
+    jsonb structure }
 ```
 
-## Por qué está normalizada (3FN)
+## Cómo funciona la experiencia (y por qué no se guarda)
 
-- **Cada dato vive en un solo lugar.** Los nombres de temas, unidades, niveles y tipos de ejercicio están en catálogos. Las tablas de actividad solo guardan sus llaves.
-- **Nada calculable se guarda.** El XP total, la calificación de un examen, la racha de días y el avance por tema se obtienen con vistas (`user_stats`, `exam_results`, `topic_progress`, `daily_activity`, `group_progress`). Así no se pueden desincronizar.
-- **Llaves naturales en los catálogos** (`'gases'`, `('gases','boyle')`). La app escribe directamente los códigos que ya usa, sin consultas extra para traducir ids.
-- **Relaciones muchos a muchos con tablas puente:** `group_members` (alumnos ↔ grupos) y `exam_topics` (examen ↔ temas).
-- **Un solo registro por respuesta.** Las preguntas de examen son `exercise_attempts` con `exam_id` y `question_no`, así que la práctica libre y los exámenes se analizan igual.
+Ninguno de estos valores se guarda en una columna; se calculan a partir del historial. Así no se pueden desincronizar ni inflar.
 
-## Seguridad
+| Valor | Cálculo | Dónde |
+|---|---|---|
+| XP de un ejercicio | 10 × puntaje (0 si se reveló la solución) | Disparador `compute_attempt_xp` |
+| XP del reto diario | 5 por acierto + 15 si son 5/5 | `challenge_xp()` |
+| XP total | ejercicios + retos + logros | `user_total_xp()` |
+| Nivel | Nivel 1 → 2 con 100 XP; cada nivel pide 50 XP más que el anterior; máximo 118 | `level_for_xp()` |
+| Elemento del nivel | Nivel N = elemento con Z = N (6 = carbono) | `chemical_elements` |
+| Comodines | 3 + (nivel − 1) + retos con ≥ 80 % − usados | `wildcards_available()` |
+| Racha | Días seguidos con ejercicios o reto | vista `user_stats` |
 
-- **RLS activo en todas las tablas.** Cada alumno lee y escribe solo lo suyo. El profesor puede leer, nunca escribir, el avance de los alumnos de sus grupos. Los catálogos son de lectura pública.
-- **Los intentos no se editan ni se borran,** y el **XP lo calcula un disparador** (10 × puntaje, 0 si se reveló la solución). Nadie puede inflarlo desde el navegador.
-- **Solo un admin cambia roles** (disparador `protect_role`). Para nombrar a un profesor, ejecuta en el SQL Editor de Supabase:
-  ```sql
-  update public.profiles set role = 'profesor' where username = 'usuario_del_profe';
-  ```
-- **Los alumnos se unen a un grupo con `join_group(código)`.** No necesitan conocer el id del grupo.
-- **El frontend solo usa la anon key,** que es pública. La service_role key nunca va en el navegador.
+## Reglas de seguridad
+
+- **RLS en todas las tablas:** cada usuario lee y escribe solo lo suyo. Los catálogos son de lectura pública.
+- **Perfiles ajenos invisibles:** solo se ven el nombre, el usuario, el avatar, el nivel y la XP semanal, y únicamente en el ranking, a través de `weekly_ranking()`. Quien desactiva "Aparecer en el ranking" no aparece para los demás.
+- **Del perfil solo se editan** el nombre visible, el avatar y la opción del ranking. El nombre de usuario es fijo.
+- **Avatar:** solo se puede elegir un elemento ya desbloqueado (disparador `check_avatar`).
+- **Intentos, retos y comodines no se editan ni se borran.** El XP lo calcula el servidor.
+- **El reto diario** se registra una sola vez y solo el mismo día.
+- **Comodines:** no se puede usar uno si no quedan (disparador `check_wildcard`).
+- **Borrar la cuenta** (`delete_my_account`) elimina el usuario de Auth y, en cascada, todos sus datos.
 
 ## Funciones RPC
 
-| Función | Uso |
-|---|---|
-| `join_group(p_code text)` | El alumno se une al grupo con el código del profesor |
-| `finish_exam(p_exam uuid)` | Marca un examen como terminado |
-| `award_achievements()` | Otorga los logros ya cumplidos y devuelve los nuevos |
+| Función | Quién | Uso |
+|---|---|---|
+| `username_available(text)` | cualquiera | Revisa en vivo si un nombre de usuario está libre al registrarse |
+| `weekly_ranking(limit)` | con sesión | Top N de XP de la semana (lunes a domingo, hora de CDMX), más la fila propia |
+| `use_wildcard(context)` | con sesión | Gasta un comodín y devuelve cuántos quedan |
+| `award_achievements()` | con sesión | Otorga los logros cumplidos y devuelve los nuevos |
+| `delete_my_account()` | con sesión | Borra la cuenta y todos sus datos |
 
-## Probar las migraciones localmente
+## Probar localmente
 
-Con PostgreSQL 15 o superior instalado, ejecuta `bash tests/db/run.sh`. Crea una base temporal, simula el esquema `auth` de Supabase, aplica las migraciones y la semilla, y comprueba las políticas con un alumno, otro alumno, un profesor y un usuario anónimo.
+Con PostgreSQL 15 o superior: `bash tests/db/run.sh`. Comprueba la fórmula de niveles, el XP, los comodines, el avatar, el reto de una vez al día, la privacidad entre usuarios, el ranking y el borrado de cuenta.

@@ -1,5 +1,6 @@
 /* Configuración de cuentas (Supabase).
-   Déjalo vacío para usar la app sin cuentas (el progreso se guarda en el navegador).
+   Con estos valores la app usa el proyecto de Supabase "Sistema de Quimica Estudio".
+   Déjalos vacíos ('') para usar la app sin cuentas (el progreso se guarda en el navegador).
    En Vercel este archivo se genera en cada despliegue con scripts/build-config.js
    y en Render lo entrega server.js, ambos a partir de SUPABASE_URL y SUPABASE_ANON_KEY.
    La "anon key" es pública por diseño: la seguridad la dan las políticas RLS de la base de datos.

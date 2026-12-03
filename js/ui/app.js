@@ -18,7 +18,7 @@
   }
 
   // ------------------------------------------------------------------ progreso y XP
-  const EMPTY = () => ({ topics: {}, exams: [], plan: {}, days: {}, xp: 0 });
+  const EMPTY = () => ({ topics: {}, exams: [], plan: {}, days: {}, xp: 0, challenges: {}, wildcardsUsed: 0, achievements: [], avatar: null });
   const progress = Object.assign(EMPTY(), store.get('progress', {}));
   let cloudMode = false;
   const replaceProgress = p => { Object.keys(progress).forEach(k => delete progress[k]); Object.assign(progress, EMPTY(), p); };
@@ -27,43 +27,91 @@
   function useCloudProgress(p, s) {
     cloudMode = true; replaceProgress(p);
     if (s) { Object.assign(settings, { mode: s.formula_mode, theme: s.theme, exactTemp: s.exact_temp, level: s.default_level, goal: s.daily_goal }); store.set('settings', settings); applySettings(); }
-    updateHud(); if (document.getElementById('view')) route();
+    updateHud(); safeRoute();
   }
-  function useGuestProgress() { if (!cloudMode) return; cloudMode = false; replaceProgress(store.get('progress', {})); updateHud(); if (document.getElementById('view')) route(); }
-  const today = () => new Date().toISOString().slice(0, 10);
-  function levelInfo(xp = progress.xp) {
+  function useGuestProgress() { if (!cloudMode) return; cloudMode = false; replaceProgress(store.get('progress', {})); updateHud(); safeRoute(); }
+  /** Redibuja la vista, salvo en un examen o reto en curso (para no perder respuestas). */
+  function safeRoute() { if (document.getElementById('view') && !document.querySelector('.exam .exam-bar')) route(); }
+  /** Fecha local AAAA-MM-DD (no UTC, para que el día no cambie a las 6 p. m. en México). */
+  const localDate = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const today = () => localDate();
+  /** Nivel según la XP (misma fórmula que la base de datos). El nivel N es el elemento con Z = N. */
+  function levelInfo(xp = progress.xp || 0) {
     let lvl = 1, need = 100, base = 0;
-    while (xp >= base + need) { base += need; lvl++; need = 100 + (lvl - 1) * 50; }
-    return { lvl, into: xp - base, need, pct: (xp - base) / need };
+    while (xp >= base + need && lvl < 118) { base += need; lvl++; need = 100 + (lvl - 1) * 50; }
+    const el = elementOf(lvl), next = elementOf(Math.min(118, lvl + 1));
+    return { lvl, into: xp - base, need, pct: lvl >= 118 ? 1 : (xp - base) / need, el, next };
   }
-  function record(topic, kindId, score, bonus = 0, meta = {}) {
+  function elementOf(z) { const E = SQ.Elements; return (E && E.list.find(e => e.z === z)) || { z, symbol: '?', name: '' }; }
+  const challengeXp = (c, t) => 5 * c + (c === t ? 15 : 0);
+  /** Comodines: 3 de inicio + 1 por nivel + 1 por reto diario con 80 % o más − los usados. */
+  function wildcards() {
+    if (cloudMode && typeof progress.cloudWildcards === 'number') return Math.max(0, progress.cloudWildcards);
+    const ch = Object.values(progress.challenges || {}).filter(c => c.correct / c.total >= 0.8).length;
+    return Math.max(0, 3 + levelInfo().lvl - 1 + ch - (progress.wildcardsUsed || 0));
+  }
+  function useWildcard(context) {
+    if (wildcards() <= 0) { toast(`${I('alert')} No te quedan comodines. Gana más subiendo de nivel o con el reto diario.`, 'error'); return false; }
+    if (cloudMode && typeof progress.cloudWildcards === 'number') progress.cloudWildcards--; else progress.wildcardsUsed = (progress.wildcardsUsed || 0) + 1;
+    saveProgress(); updateHud();
+    if (SQ.Cloud) SQ.Cloud.useWildcard(context);
+    return true;
+  }
+  function addXp(xp) {
+    const before = levelInfo().lvl;
+    progress.xp = (progress.xp || 0) + xp;
+    if (cloudMode && typeof progress.cloudWildcards === 'number') progress.cloudWildcards += levelInfo().lvl - before;
+    const after = levelInfo().lvl;
+    if (after > before) {
+      const e = elementOf(after);
+      setTimeout(() => modal(`${I('trophy', 20)} ¡Subiste al nivel ${after}!`, `<div class="levelup"><div class="lv-el">${elementCard(e, true)}</div><div><p>Desbloqueaste el <b>${esc(e.name.toLowerCase())}</b> en tu tabla periódica.</p><ul class="lv-list"><li>${I('sparkles', 16)} +1 comodín para exámenes y retos</li><li>${I('users', 16)} Ya puedes usar <b>${esc(e.symbol)}</b> como avatar</li><li>${I('target', 16)} Siguiente: ${esc(elementOf(after + 1).name)} (${esc(elementOf(after + 1).symbol)})</li></ul></div></div>`, [{ label: 'Ver mi tabla', cls: 'ghost', onClick: () => { location.hash = '#/progreso'; } }, { label: '¡Seguir!', cls: 'primary' }]), 400);
+    }
+  }
+  function elementCard(e, big) {
+    return `<div class="el-card ${big ? 'big' : ''}"><small>${e.z}</small><b>${esc(e.symbol)}</b><span>${esc(e.name)}</span></div>`;
+  }
+  /** Registra un ejercicio. XP = 10 × puntaje (0 si se vio la solución), igual que en el servidor. */
+  function record(topic, kindId, score, _bonus = 0, meta = {}) {
     const t = progress.topics[topic] || (progress.topics[topic] = { attempts: 0, points: 0, correct: 0, kinds: {} });
     t.attempts++; t.points += score; if (score >= 1) t.correct++;
     const k = t.kinds[kindId] || (t.kinds[kindId] = { attempts: 0, points: 0 });
-    k.attempts++; k.points += score;
+    k.attempts++; k.points += score; k.last = Date.now();
     progress.days[today()] = (progress.days[today()] || 0) + 1;
-    const before = levelInfo().lvl;
-    const xp = Math.round(score * 10) + (score >= 1 ? bonus : 0);
-    progress.xp = (progress.xp || 0) + xp;
+    const xp = meta.result && meta.result.revealed ? 0 : Math.round(score * 10);
+    addXp(xp);
     saveProgress();
     if (SQ.Cloud && !meta.skipCloud && meta.ex) SQ.Cloud.recordAttempt(meta);
     updateHud();
-    const after = levelInfo().lvl;
-    if (after > before) toast(`${I('trophy', 20)} ¡Subiste al nivel ${after}!`, 'ok');
     return xp;
+  }
+  /** Registra el reto diario completo. */
+  function recordChallenge(date, qs, seconds) {
+    const correct = qs.filter(q => q.result && q.result.score >= 1).length;
+    progress.challenges = progress.challenges || {};
+    progress.challenges[date] = { correct, total: qs.length, seconds: Math.round(seconds) };
+    qs.forEach(q => record(q.ex.topic, q.ex.kindId, q.result ? q.result.score : 0, 0, { skipCloud: true, result: q.result }));
+    const bonus = challengeXp(correct, qs.length);
+    addXp(bonus);
+    if (!cloudMode && correct / qs.length >= 0.8) { /* el comodín extra se calcula en wildcards() */ }
+    if (cloudMode && typeof progress.cloudWildcards === 'number' && correct / qs.length >= 0.8) progress.cloudWildcards++;
+    saveProgress(); updateHud();
+    if (SQ.Cloud) SQ.Cloud.recordChallenge(date, qs, seconds);
+    return { correct, bonus };
   }
   function streak() {
     let n = 0; const d = new Date();
-    if (!progress.days[today()]) d.setDate(d.getDate() - 1);
-    for (;;) { const k = d.toISOString().slice(0, 10); if (progress.days[k]) { n++; d.setDate(d.getDate() - 1); } else break; }
+    const key = x => new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    if (!progress.days[key(d)]) d.setDate(d.getDate() - 1);
+    for (;;) { const k = key(d); if (progress.days[k]) { n++; d.setDate(d.getDate() - 1); } else break; }
     return n;
   }
   function updateHud() {
     const h = document.querySelector('.hud-mini'); if (!h) return;
     const L = levelInfo();
     const C = SQ.Cloud;
-    const acct = !C || !C.enabled ? '' : C.user ? `<a class="acct-chip" href="#/cuenta" data-tip="${C.status === 'error' ? 'Sincronización pendiente' : 'Sincronizado'}" data-tip-pos="bottom"><span class="av">${esc(((C.profile && C.profile.display_name) || '?').slice(0, 1).toUpperCase())}</span>${esc((C.profile && C.profile.display_name) || '')}<span class="sync-dot ${C.status === 'error' ? 'err' : C.status === 'online' ? 'on' : ''}"></span></a>` : `<a class="btn sm" href="#/cuenta">${I('users', 16)} Iniciar sesión</a>`;
-    h.innerHTML = acct + `<span class="pill-stat flame" data-tip="Días seguidos estudiando" data-tip-pos="bottom">${I('flame', 16)} ${streak()}</span><span class="pill-stat xp" data-tip="Experiencia total" data-tip-pos="bottom">${I('star', 16)} ${progress.xp || 0} XP</span><span class="pill-stat lvl" data-tip="${L.into}/${L.need} XP para el siguiente nivel" data-tip-pos="bottom">${I('trophy', 16)} Nivel ${L.lvl}</span>`;
+    const avatar = (C && C.profile && C.profile.avatar_symbol) || progress.avatar || L.el.symbol;
+    const acct = !C || !C.enabled ? '' : C.user ? `<a class="acct-chip" href="#/cuenta" data-tip="${C.status === 'error' ? 'Sincronización pendiente: se reintentará sola' : 'Cuenta sincronizada'}" data-tip-pos="bottom"><span class="av">${esc(avatar)}</span>${esc((C.profile && C.profile.display_name) || '')}<span class="sync-dot ${C.status === 'error' ? 'err' : C.status === 'online' ? 'on' : ''}"></span></a>` : `<a class="btn sm" href="#/cuenta">${I('users', 16)} Entrar</a>`;
+    h.innerHTML = acct + `<span class="pill-stat flame" data-tip="Días seguidos estudiando" data-tip-pos="bottom">${I('flame', 16)} ${streak()}</span><span class="pill-stat" data-tip="Comodines: úsalos en exámenes y en el reto diario" data-tip-pos="bottom">${I('sparkles', 16)} ${wildcards()}</span><a class="pill-stat lvl" href="#/progreso" data-tip="${L.lvl >= 118 ? 'Nivel máximo' : `${L.need - L.into} XP para ${esc(L.next.name)}`}" data-tip-pos="bottom"><span class="lvl-el">${esc(L.el.symbol)}</span> Nivel ${L.lvl} · ${progress.xp || 0} XP<i class="lvl-bar"><i style="width:${Math.round(L.pct * 100)}%"></i></i></a>`;
   }
 
   // ------------------------------------------------------------------ utilidades de UI
@@ -251,7 +299,30 @@
         setTimeout(() => { if (opts.autofocus !== false) inp.focus({ preventScroll: true }); }, 60);
       }
     }
-    if (feedback) {
+    if (opts.wildcard) {
+      // Comodín: en opción múltiple quita dos respuestas incorrectas; en otras preguntas muestra una pista.
+      const wb = document.createElement('button'); wb.className = 'btn soft sm wildcard-btn';
+      const paint = () => { wb.innerHTML = `${I('sparkles', 16)} Comodín <span class="chip">${wildcards()}</span>`; };
+      paint();
+      if (opts.wildcardUsed) { wb.disabled = true; wb.innerHTML = `${I('check', 16)} Comodín usado`; }
+      wb.onclick = () => {
+        if (!useWildcard(opts.wildcard)) return;
+        wb.disabled = true; wb.innerHTML = `${I('check', 16)} Comodín usado`;
+        if (ex.answerType === 'choice') {
+          const wrong = [...cardEl.querySelectorAll('.choice')].filter(b => b.dataset.v !== ex.answer).sort(() => Math.random() - 0.5).slice(0, 2);
+          wrong.forEach(b => { b.disabled = true; b.classList.add('eliminated'); if (choiceVal === b.dataset.v) { choiceVal = null; b.classList.remove('picked'); } });
+          if (opts.onWildcard) opts.onWildcard(wrong.map(b => b.dataset.v));
+        } else {
+          if (opts.onWildcard) opts.onWildcard([]);
+          const h = SQ.Visuals.hintFor(ex) || 'Revisa la regla principal del tema y los datos del enunciado.';
+          hintBox.hidden = false; hintBox.innerHTML = `${I('sparkles', 18)}<div><b>Pista del comodín:</b> ${h}</div>`;
+        }
+      };
+      tools.appendChild(wb);
+      if (opts.wildcardUsed && ex.answerType !== 'choice') { hintBox.hidden = false; hintBox.innerHTML = `${I('sparkles', 18)}<div><b>Pista del comodín:</b> ${SQ.Visuals.hintFor(ex) || 'Revisa la regla principal del tema y los datos del enunciado.'}</div>`; }
+      if (opts.wildcardUsed && ex.answerType === 'choice' && Array.isArray(opts.eliminated)) cardEl.querySelectorAll('.choice').forEach(b => { if (opts.eliminated.includes(b.dataset.v)) { b.disabled = true; b.classList.add('eliminated'); } });
+    }
+    if (feedback && !opts.noHints) {
       const hint = SQ.Visuals.hintFor(ex);
       if (hint) {
         const hb = document.createElement('button'); hb.className = 'btn ghost sm'; hb.innerHTML = `${I('bulb', 16)} Pista`;
@@ -306,13 +377,13 @@
         catch (e) { body.innerHTML = `<div class="alert error">${I('alert')} <div>No se pudo generar el ejercicio: ${esc(e.message)}. Intenta de nuevo.</div></div>`; return; }
         const r0 = renderExercise(body, ex, { level, onAnswered: (r, a) => {
           tot++; if (r.score >= 1) { ok++; st++; } else st = 0;
-          const xp = record(topic, ex.kindId, r.score, Math.min(10, (st - 1) * 2), { ex, result: r, answer: a, level });
+          const xp = record(topic, ex.kindId, r.score, 0, { ex, result: r, answer: a, level });
           xpS += xp; paint();
           setTimeout(() => {
             const row = r0.card.querySelector('.next-row');
             const nb = document.createElement('button'); nb.className = 'btn primary lg'; nb.innerHTML = `Siguiente ejercicio ${I('arrowRight')}`; nb.onclick = next;
             row.appendChild(nb);
-            if (st >= 3 && r.score >= 1) row.insertAdjacentHTML('afterbegin', `<span class="chip warn">${I('flame', 14)} ¡Racha de ${st}! +${Math.min(10, (st - 1) * 2)} XP extra</span>`);
+            if (st >= 3 && r.score >= 1) row.insertAdjacentHTML('afterbegin', `<span class="chip warn">${I('flame', 14)} ¡${st} seguidas!</span>`);
             nb.focus({ preventScroll: true });
           }, 0);
           return xp;
@@ -380,6 +451,7 @@
     { group: 'Unidad 3' },
     { id: 'disoluciones', label: 'Disoluciones' },
     { group: 'Evaluación' },
+    { id: 'reto', label: 'Reto diario' },
     { id: 'practica', label: 'Práctica por tema' },
     { id: 'examen', label: 'Exámenes y simulacros' },
     { id: 'progreso', label: 'Mi progreso' },
@@ -449,5 +521,5 @@
     route();
   }
 
-  SQ.App = { settings, saveSettings, store, progress, saveProgress, useCloudProgress, useGuestProgress, isCloud: () => cloudMode, record, streak, levelInfo, updateHud, toast, modal, tabs, pageHead, card, molCard, openInBuilder, renderExercise, Runner, registerView, start, hydrate, esc, NAV, route, pendingMol: null, LEVELS, lvlBars };
+  SQ.App = { levelInfo, elementOf, elementCard, wildcards, useWildcard, recordChallenge, challengeXp, settings, saveSettings, store, progress, saveProgress, useCloudProgress, useGuestProgress, isCloud: () => cloudMode, record, streak, updateHud, today, localDate, toast, modal, tabs, pageHead, card, molCard, openInBuilder, renderExercise, Runner, registerView, start, hydrate, esc, NAV, route, pendingMol: null, LEVELS, lvlBars };
 })(typeof window !== 'undefined' ? window : globalThis);

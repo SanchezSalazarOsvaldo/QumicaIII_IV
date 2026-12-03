@@ -41,10 +41,11 @@ Con Node.js instalado: `npm test`. Verifica la nomenclatura (estructura → nomb
 | **Benceno** | Arma derivados en el anillo, obtén sus nombres (derivado del benceno o del nombre común, o-/m-/p-), visualiza los efectos directores, la resonancia y las reacciones. Incluye la **prioridad para nombrar** (qué grupo es el carbono 1), **qué grupo manda cuando hay varios** en el anillo y el **orden de síntesis** (por qué importa qué reacción haces primero), con ejercicios generados de cada caso. |
 | **Estado gaseoso** | Conversiones (°C, K, °F, R; presión, volumen, masa), mol y masa molar, leyes de Boyle, Charles, Gay-Lussac, combinada, gases ideales y densidad **con procedimiento completo** (datos, conversión, despeje, sustitución y resultado), gráficas y un simulador de partículas. Incluye una **tabla general de unidades**: qué representa cada una y su equivalencia. |
 | **Disoluciones** | % m/m, % m/v, % v/v, ppm, molaridad, molalidad, normalidad, fracción molar, dilución y principio de equivalencia con procedimiento; peso equivalente automático y un vaso interactivo para las disoluciones empíricas. |
+| **Reto diario** | 5 preguntas iguales para todos ese día, con XP extra y comodines. También hay un **repaso inteligente** que elige lo que más se te dificulta. |
 | **Práctica por tema** | Cada tema tiene su propio **generador de ejercicios**: las moléculas, los reactivos y los valores se crean al momento, así que nunca se repiten. Cada ejercicio viene **ilustrado** (cilindros con émbolo y manómetro, vasos, buretas, termómetros, balanza, reacciones con el producto oculto), con pistas, validación en vivo de lo que escribes, XP, niveles, rachas y meta diaria. Hay 3 niveles y varios tipos de ejercicio (nombrar, dibujar, opción múltiple, numéricos y de teoría). |
 | **Exámenes y simulacros** | Simulacros por unidad, examen final o examen personalizado, con temporizador, modo de calificación al final o modo guiado, calificación de 0 a 10 y revisión con la solución de cada pregunta. |
 | **Mi progreso** | Aciertos por tema, historial de exámenes y recomendación del tema a reforzar. |
-| **Mi cuenta** | Registro e inicio de sesión, sincronización en la nube, moléculas guardadas y grupos (el profesor ve el avance de su grupo). Requiere configurar Supabase (sección 3). |
+| **Mi cuenta** | Registro con validación, confirmación por código, recuperación de contraseña, ranking semanal, logros, avatar, moléculas guardadas y seguridad (cambiar contraseña o correo, cerrar sesiones, exportar o borrar datos). |
 | **Guía de estudio** | Resumen de toda la teoría del curso con buscador. |
 | **Tabla periódica** | Masas atómicas, números de oxidación y calculadora de masa molar y composición porcentual. |
 
@@ -57,76 +58,94 @@ El sistema sigue las reglas de los apuntes del curso (orden alfabético por nomb
 
 ---
 
-## 3. Cuentas, base de datos y despliegue (Supabase + Vercel + Render)
+## 3. Cuentas, experiencia y despliegue (Supabase + Vercel + Render)
 
-La app funciona **sin cuentas** desde el primer momento: el progreso se guarda en el navegador. Si configuras Supabase se activan las cuentas:
+La app funciona **sin cuenta**: todo el contenido está disponible y el progreso se guarda en el navegador. Con cuenta se agrega:
 
-- Registro e inicio de sesión con correo, y recuperación de contraseña.
-- El progreso, los exámenes, el plan de estudio y los ajustes se sincronizan en la nube.
-- Las moléculas se guardan desde el laboratorio.
-- Hay grupos con profesor: el profesor crea un grupo y comparte su código, y ve el avance de sus alumnos (con descarga en CSV).
+- **Tu progreso en la nube.** Entras desde la compu de la escuela, tu celular o tu casa y ahí está, y no se pierde si borras el navegador.
+- **Ranking semanal** de XP entre todos los alumnos. Es opcional: puedes ocultarte.
+- **Avatar:** cualquier elemento que ya desbloqueaste.
+- **Logros** con XP extra.
+- **Moléculas guardadas** desde el laboratorio.
+- **Exportar tus datos** o **borrar tu cuenta** cuando quieras.
 
-Si se va el internet, la app guarda las respuestas en una cola y las sube al reconectar.
+Si se va el internet, la app guarda tus respuestas en una cola y las sube al reconectar.
+
+### La experiencia sí sirve para algo
+
+| Mecánica | Cómo funciona |
+|---|---|
+| **Nivel = elemento** | Cada nivel desbloquea el elemento con ese número atómico: nivel 6 es carbono y nivel 8 oxígeno. En **Mi progreso** vas llenando tu tabla periódica. |
+| **Comodines** | Empiezas con 3 y ganas 1 por nivel y 1 por cada reto diario con 4 o 5 aciertos. En exámenes y retos, un comodín **quita dos opciones incorrectas** o **da una pista** sin penalización. |
+| **Reto diario** | 5 preguntas de temas distintos, **las mismas para todos ese día**. Da +5 XP por acierto y +15 si son perfectas. Se juega una vez al día. |
+| **Repaso inteligente** | 10 ejercicios de los tipos que menos dominas o no has practicado. Se adapta con cada repaso. |
+| **Ranking semanal** | XP ganada de lunes a domingo. Se reinicia cada semana para que cualquiera pueda subir. |
+
+XP por ejercicio = 10 × puntaje (usar la pista da 80 %; ver la solución da 0). El servidor calcula el XP de las cuentas, así que no se puede inflar.
+
+### Servicios
 
 | Servicio | Para qué | Costo |
 |---|---|---|
-| **Supabase** | Base de datos PostgreSQL y cuentas de usuario | Plan gratuito |
-| **Vercel** | Publicar la app (sitio estático rápido) | Plan gratuito |
-| **Render** | Servidor Node opcional: la misma app más la API `/api/reporte-grupo` y `/api/health` | Plan gratuito (se duerme tras 15 min sin uso) |
+| **Supabase** | Base de datos y cuentas | Gratis |
+| **Brevo** | Envío de correos (confirmación, códigos, recuperar contraseña) | Gratis hasta 300 al día |
+| **Vercel** | Publicar la app | Gratis |
+| **Render** | Opcional: la misma app servida con `node server.js` y `/api/health` | Gratis (se duerme tras 15 min sin uso) |
 
-> Usa Vercel **o** Render para la app; no necesitas los dos. Puedes usar los dos si quieres la app en Vercel y la API en Render.
+### Paso 1. Base de datos en Supabase
+En **SQL Editor → New query**, ejecuta en este orden:
+1. **Solo si ya habías ejecutado una versión anterior:** `supabase/reset.sql`. Borra las tablas viejas, incluidas las de profesores y grupos.
+2. `supabase/migrations/20261203000100_schema.sql`
+3. `supabase/migrations/20261203000200_security.sql`
+4. `supabase/seed.sql` (temas, tipos de ejercicio, tabla periódica, plan y logros)
 
-### Paso 1. Crear la base de datos en Supabase
-1. Entra a <https://supabase.com>, crea un proyecto y anota la contraseña de la base de datos.
-2. Ve a **SQL Editor → New query** y ejecuta, **en este orden**, el contenido de:
-   1. `supabase/migrations/20261202000100_schema.sql` (tablas y disparadores)
-   2. `supabase/migrations/20261202000200_security.sql` (seguridad RLS, funciones y vistas)
-   3. `supabase/seed.sql` (temas, tipos de ejercicio, plan y logros)
+El diseño completo, el diagrama entidad-relación y las reglas de seguridad están en [`docs/database.md`](docs/database.md).
 
-   O con la CLI de Supabase: `npx supabase link --project-ref TU_REF` y luego `npx supabase db push` (la semilla se carga con `npx supabase db reset` en local, o pégala en el SQL Editor).
-3. En **Authentication → URL Configuration**:
-   - Pon en **Site URL** la dirección donde publicarás la app (por ejemplo `https://quimica3-lab.vercel.app`).
-   - Agrega esa misma dirección y `http://127.0.0.1:5500` en **Redirect URLs**.
-4. En **Project Settings → API** copia la **Project URL** y la **anon public key**. **No uses la `service_role` key** en la app.
-5. Para que alguien sea **profesor**, después de que se registre ejecuta en el SQL Editor:
-   ```sql
-   update public.profiles set role = 'profesor' where username = 'su_usuario';
-   ```
+### Paso 2. Correos con Brevo y ajustes de seguridad
+Sigue [`docs/correos-brevo.md`](docs/correos-brevo.md). Ahí se explica:
+- cómo conectar Brevo;
+- qué casillas activar (confirmar correo, códigos de 6 dígitos, contraseña mínima de 8 caracteres con letras y números);
+- cómo pegar las plantillas en español;
+- qué URLs permitir.
 
-El diseño de la base de datos, el diagrama entidad-relación y las reglas de seguridad están en [`docs/database.md`](docs/database.md).
+Sin este paso, Supabase solo envía correos a los miembros de tu equipo.
 
-### Paso 2. Probar en tu computadora
-Abre `js/cloud/config.js` y pega la URL y la anon key:
-```js
-window.Q3_CONFIG = { supabaseUrl: 'https://TU-PROYECTO.supabase.co', supabaseAnonKey: 'eyJ...', apiUrl: '' };
-```
-Abre la app con Live Server (o `npm start`) y entra a **Mi cuenta**. Si vas a subir el código a GitHub, regresa los valores a `''`: en Vercel y Render se ponen como variables de entorno.
+### Paso 3. Llaves públicas
+`js/cloud/config.js` ya tiene la URL del proyecto y la **publishable key**. Esa llave es pública por diseño: la seguridad la dan las reglas RLS de la base. **Nunca** pongas ahí la *secret key* ni la contraseña de la base de datos.
 
-### Paso 3A. Publicar en Vercel
-1. Sube la carpeta a un repositorio de GitHub.
-2. En <https://vercel.com> elige **Add New → Project** e importa el repositorio. Vercel lee `vercel.json` solo, así que no cambies el framework (*Other*) ni la carpeta de salida.
-3. En **Environment Variables** agrega `SUPABASE_URL` y `SUPABASE_ANON_KEY`.
-4. Presiona **Deploy**. En cada despliegue, `scripts/build-config.js` genera `js/cloud/config.js` con esas variables.
-5. Copia tu URL (`https://….vercel.app`) a **Site URL** y **Redirect URLs** en Supabase.
+En Vercel y Render, las variables `SUPABASE_URL` y `SUPABASE_ANON_KEY` generan ese archivo automáticamente en cada despliegue.
 
-### Paso 3B. Publicar en Render
-1. En <https://render.com> elige **New → Blueprint** y conecta el repositorio. Render lee `render.yaml` y crea el servicio web `node server.js`.
-2. Llena las variables que te pide: `SUPABASE_URL`, `SUPABASE_ANON_KEY` y, si la app vive en Vercel, `FRONTEND_ORIGIN` (por ejemplo `https://quimica3-lab.vercel.app`) para permitir CORS.
-3. Comprueba que `https://TU-SERVICIO.onrender.com/api/health` responda `{"ok":true,…}`.
-4. Si usas Render para la app, agrega su URL en Supabase (Site URL y Redirect URLs).
+### Paso 4. Publicar
+- **Vercel:** importa el repositorio de GitHub, elige el preset *Other* y agrega las dos variables. Cada `git push` vuelve a publicar.
+- **Render (opcional):** **New → Blueprint** con el repositorio, y pon las mismas dos variables. `https://TU-SERVICIO.onrender.com/api/health` debe responder `"cuentas":true`.
+
+### Qué cubre el sistema de cuentas
+- **Registro:**
+  - revisa en vivo que el nombre de usuario esté libre y tenga formato válido;
+  - valida el correo;
+  - mide la fuerza de la contraseña (mínimo 8 caracteres con letras y números, y no puede contener tu nombre ni ser una contraseña común);
+  - pide confirmar la contraseña;
+  - avisa si tienes Bloq Mayús activado;
+  - detecta si el correo ya tiene cuenta.
+- **Confirmación** con código de 6 dígitos (funciona en cualquier dispositivo) o con el botón del correo. Puedes reenviar el código con cuenta regresiva.
+- **¿Olvidaste tu contraseña?:** te llega un código y creas una contraseña nueva.
+- **Entrar con un código:** si no recuerdas la contraseña y quieres entrar de inmediato.
+- **Enlaces vencidos, usados o abiertos en otro navegador:** mensaje claro y opción de pedir otro.
+- **Seguridad:**
+  - cambiar la contraseña (pide la actual);
+  - cambiar el correo (se confirma desde los dos);
+  - cerrar sesión aquí o en todos tus dispositivos;
+  - descargar tus datos;
+  - borrar tu cuenta (escribiendo tu usuario para confirmar).
 
 ### Variables de entorno
-| Variable | Dónde | Ejemplo |
-|---|---|---|
-| `SUPABASE_URL` | Vercel y Render | `https://abcd.supabase.co` |
-| `SUPABASE_ANON_KEY` | Vercel y Render | `eyJhbGciOi…` (anon public) |
-| `API_URL` | Vercel (opcional) | `https://quimica3-lab.onrender.com` |
-| `FRONTEND_ORIGIN` | Render (opcional) | `https://quimica3-lab.vercel.app` |
-
-Hay una plantilla en `.env.example`.
+| Variable | Valor |
+|---|---|
+| `SUPABASE_URL` | `https://jxcfqtvrrfbzjqkebwao.supabase.co` |
+| `SUPABASE_ANON_KEY` | la publishable key `sb_publishable_…` |
 
 ### Pruebas de la base de datos (opcional)
-Con PostgreSQL 15 o superior en tu computadora, ejecuta `bash tests/db/run.sh`. Aplica las migraciones sobre una base temporal y comprueba que cada usuario vea solo lo que le corresponde.
+Con PostgreSQL 15 o superior instalado: `bash tests/db/run.sh`.
 
 ---
 
@@ -138,6 +157,8 @@ quimica3-lab/
 ├── css/styles.css        Estilos base (tema claro y oscuro, diseño adaptable)
 ├── css/calm.css          Capa de diseño limpio (un solo color de acento)
 ├── js/cloud/             Cuentas: config.js (llaves públicas) y cloud.js (Supabase, cola sin conexión)
+├── supabase/templates/   Plantillas de correo en español
+├── docs/correos-brevo.md Guía para conectar Brevo
 ├── js/core/              Núcleo químico (no depende del navegador; se prueba con Node)
 │   ├── elements.js       Tabla periódica, masas, números de oxidación
 │   ├── formula.js        Lector de fórmulas, masa molar, equivalentes
@@ -158,7 +179,7 @@ quimica3-lab/
 ├── docs/database.md      Diseño de la base de datos y diagrama ER
 ├── scripts/              build-config.js (Vercel) y gen-seed.js (semilla)
 ├── tests/                Pruebas (npm test) y pruebas de la base de datos (tests/db)
-├── server.js             Servidor sin dependencias (local y Render) con API
+├── server.js             Servidor sin dependencias (local y Render)
 ├── vercel.json · render.yaml   Configuración de despliegue
 └── .vscode/              Extensión recomendada y configuración de depuración
 ```

@@ -2,13 +2,51 @@
 project_id = "quimica3-lab"
 
 [auth]
-site_url = "http://localhost:5173"
-additional_redirect_urls = ["http://127.0.0.1:5500", "https://quimica3-lab.vercel.app", "https://quimica3-lab.onrender.com"]
+site_url = "https://quimica3-lab.vercel.app"
+additional_redirect_urls = ["https://quimica3-lab.vercel.app/**", "https://quimica3-lab.onrender.com/**", "http://127.0.0.1:5500/**", "http://localhost:5173/**"]
+minimum_password_length = 8
+password_requirements = "letters_digits"
 enable_signup = true
 
 [auth.email]
 enable_confirmations = true
+secure_password_change = false
+double_confirm_changes = true
+max_frequency = "60s"
+otp_length = 6
+otp_expiry = 3600
 
 [db.seed]
 enabled = true
 sql_paths = ["./seed.sql"]
+
+# Plantillas de correo en español (también se pegan a mano en el panel: Authentication → Emails → Templates)
+[auth.email.template.confirmation]
+subject = "Confirma tu correo · Química III Lab"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Recupera tu contraseña · Química III Lab"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.magic_link]
+subject = "Tu código para entrar · Química III Lab"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.email_change]
+subject = "Confirma tu nuevo correo · Química III Lab"
+content_path = "./supabase/templates/email_change.html"
+
+[auth.email.template.reauthentication]
+subject = "Confirma que eres tú · Química III Lab"
+content_path = "./supabase/templates/reauthentication.html"
+
+# Servidor de correo propio (Brevo). La clave va en la variable de entorno BREVO_SMTP_KEY, nunca en el código.
+[auth.email.smtp]
+enabled = true
+host = "smtp-relay.brevo.com"
+port = 587
+user = "env(BREVO_SMTP_LOGIN)"
+pass = "env(BREVO_SMTP_KEY)"
+admin_email = "env(BREVO_SENDER_EMAIL)"
+sender_name = "Química III Lab"

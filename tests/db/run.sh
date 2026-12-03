@@ -8,6 +8,7 @@ createdb "$DB"
 trap 'dropdb --if-exists "$DB"' EXIT
 P="psql -q -v ON_ERROR_STOP=1 -d $DB"
 $P -f tests/db/mock-supabase.sql
+$P -f supabase/reset.sql 2>/dev/null || true
 for f in supabase/migrations/*.sql; do $P -f "$f"; done
 $P -f supabase/seed.sql
 $P -f tests/db/checks.sql
