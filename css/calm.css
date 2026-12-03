@@ -221,3 +221,22 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .ach.on { opacity: 1; border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); }
 .ach .ach-ic { color: var(--muted); } .ach.on .ach-ic { color: var(--brand); }
 .ach span { font-size: .86rem; color: var(--muted); } .ach small { font-weight: 700; color: var(--brand); }
+button.acct-chip { cursor: pointer; background: var(--panel); font: inherit; font-size: .85rem; }
+.acct-chip .nm { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-menu { position: fixed; z-index: 90; width: 240px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--sh-3); padding: 6px; display: grid; }
+.acct-menu .am-head { display: flex; gap: 10px; align-items: center; padding: 8px 10px 10px; }
+.acct-menu .am-head .av { width: 34px; height: 34px; border-radius: 8px; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 800; }
+.acct-menu .am-head small { display: block; color: var(--muted); }
+.acct-menu a, .acct-menu button { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; color: var(--ink); background: none; border: 0; font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.acct-menu a:hover, .acct-menu button:hover { background: var(--panel-3); text-decoration: none; }
+.acct-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
+/* Seguridad */
+.sec-list { display: grid; gap: 0; }
+.sec-row { border-bottom: 1px solid var(--line); padding: 14px 4px; }
+.sec-row:last-child { border-bottom: 0; }
+.sec-top { display: flex; gap: 12px; align-items: center; }
+.sec-top .ic-b { width: 36px; height: 36px; border-radius: 9px; background: var(--panel-3); display: grid; place-items: center; color: var(--ink-2); flex: none; }
+.sec-top .tx { flex: 1; min-width: 0; } .sec-top .tx b { display: block; } .sec-top .tx span { color: var(--muted); font-size: .88rem; }
+.sec-body { margin: 14px 0 4px 48px; max-width: 460px; }
+.sec-row.danger .ic-b { color: var(--bad); background: var(--bad-bg); }
+.pending-banner { margin-bottom: 12px; }

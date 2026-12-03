@@ -110,8 +110,43 @@
     const L = levelInfo();
     const C = SQ.Cloud;
     const avatar = (C && C.profile && C.profile.avatar_symbol) || progress.avatar || L.el.symbol;
-    const acct = !C || !C.enabled ? '' : C.user ? `<a class="acct-chip" href="#/cuenta" data-tip="${C.status === 'error' ? 'Sincronización pendiente: se reintentará sola' : 'Cuenta sincronizada'}" data-tip-pos="bottom"><span class="av">${esc(avatar)}</span>${esc((C.profile && C.profile.display_name) || '')}<span class="sync-dot ${C.status === 'error' ? 'err' : C.status === 'online' ? 'on' : ''}"></span></a>` : `<a class="btn sm" href="#/cuenta">${I('users', 16)} Entrar</a>`;
-    h.innerHTML = acct + `<span class="pill-stat flame" data-tip="Días seguidos estudiando" data-tip-pos="bottom">${I('flame', 16)} ${streak()}</span><span class="pill-stat" data-tip="Comodines: úsalos en exámenes y en el reto diario" data-tip-pos="bottom">${I('sparkles', 16)} ${wildcards()}</span><a class="pill-stat lvl" href="#/progreso" data-tip="${L.lvl >= 118 ? 'Nivel máximo' : `${L.need - L.into} XP para ${esc(L.next.name)}`}" data-tip-pos="bottom"><span class="lvl-el">${esc(L.el.symbol)}</span> Nivel ${L.lvl} · ${progress.xp || 0} XP<i class="lvl-bar"><i style="width:${Math.round(L.pct * 100)}%"></i></i></a>`;
+    const acct = !C || !C.enabled ? '' : C.user ? `<button class="acct-chip" id="acct-btn" aria-haspopup="menu" title="${C.status === 'error' ? 'Sincronización pendiente: se reintentará sola' : 'Cuenta sincronizada'}"><span class="av">${esc(avatar)}</span><span class="nm">${esc((C.profile && C.profile.display_name) || '')}</span><span class="sync-dot ${C.status === 'error' ? 'err' : C.status === 'online' ? 'on' : ''}"></span>${I('chevDown', 14)}</button>` : `<a class="btn sm" href="#/cuenta">${I('users', 16)} Entrar</a>`;
+    h.innerHTML = acct + `<span class="pill-stat flame" data-tip="Días seguidos estudiando" data-tip-pos="bottom">${I('flame', 16)} ${streak()}</span><span class="pill-stat" data-tip="Comodines: úsalos en exámenes y en el reto diario" data-tip-pos="bottom">${I('sparkles', 16)} ${wildcards()}</span><a class="pill-stat lvl" href="#/progreso" data-tip="${L.lvl >= 118 ? 'Nivel máximo' : `${L.need - L.into} XP para ${esc(L.next.name)}`}" data-tip-pos="bottom"><span class="lvl-el">${esc(L.el.symbol)}</span> Nivel ${L.lvl} · ${progress.xp || 0} XP</a>`;
+    const ab = h.querySelector('#acct-btn'); if (ab) ab.onclick = e => { e.stopPropagation(); accountMenu(ab); };
+  }
+
+  /** Menú desplegable de la cuenta (arriba a la derecha). */
+  function accountMenu(btn) {
+    const old = document.querySelector('.acct-menu'); if (old) { old.remove(); return; }
+    const C = SQ.Cloud, p = (C && C.profile) || {}, L = levelInfo();
+    const m = document.createElement('div'); m.className = 'acct-menu'; m.setAttribute('role', 'menu');
+    m.innerHTML = `<div class="am-head"><span class="av">${esc(p.avatar_symbol || L.el.symbol)}</span><div><b>${esc(p.display_name || '')}</b><small>@${esc(p.username || '')} · Nivel ${L.lvl}</small></div></div>
+      <a href="#/cuenta" role="menuitem">${I('users', 16)} Mi cuenta</a><a href="#/progreso" role="menuitem">${I('chart', 16)} Mi progreso</a><a href="#/cuenta/seg" role="menuitem">${I('lock', 16)} Seguridad</a>
+      <hr><button role="menuitem" id="am-out">${I('arrowLeft', 16)} Cerrar sesión</button>`;
+    document.body.appendChild(m);
+    const r = btn.getBoundingClientRect(); m.style.top = (r.bottom + 6) + 'px'; m.style.right = Math.max(8, innerWidth - r.right) + 'px';
+    const close = () => { m.remove(); document.removeEventListener('pointerdown', outside); };
+    const outside = e => { if (!m.contains(e.target) && !btn.contains(e.target)) close(); };
+    setTimeout(() => document.addEventListener('pointerdown', outside), 0);
+    m.querySelectorAll('a').forEach(a => a.onclick = close);
+    m.querySelector('#am-out').onclick = async () => { close(); await C.signOut(false); toast(`${I('check')} Cerraste sesión. Tu avance sigue guardado en tu cuenta.`, 'ok'); };
+  }
+  /** Al entrar por primera vez, ofrece pasar a la cuenta el avance hecho sin cuenta en este navegador. */
+  function offerImport(uid, manual) {
+    const guest = store.get('progress', {}), C = SQ.Cloud;
+    const n = Object.values(guest.topics || {}).reduce((a, t) => a + (t.attempts || 0), 0);
+    if (!C || !C.user || C.user.id !== uid) return false;
+    if (!n) { if (manual) toast(`${I('info')} No hay avance sin cuenta en este navegador.`); return false; }
+    if (store.get('imported.' + uid)) { if (manual) toast(`${I('check')} Ya pasaste este avance a tu cuenta.`); return false; }
+    if (!manual && store.get('importAsked.' + uid)) return false;
+    store.set('importAsked.' + uid, true);
+    modal(`${I('refresh', 20)} ¿Pasar tu avance a tu cuenta?`, `<p>En este navegador tienes <b>${n} ejercicios</b> y <b>${guest.xp || 0} XP</b> que hiciste sin cuenta.</p><p class="muted">Se suman a tu cuenta (no cuentan para el ranking de esta semana). Solo se puede hacer una vez por cuenta.</p>`, [
+      { label: 'Ahora no', cls: 'ghost' },
+      { label: 'Pasar a mi cuenta', cls: 'primary', onClick: () => {
+        toast(`${I('refresh')} Subiendo tu avance…`);
+        C.importGuest(guest).then(r => { store.set('imported.' + uid, true); toast(`${I('check')} Listo: se pasaron ${r.attempts} ejercicios a tu cuenta.`, 'ok'); }).catch(e => toast(esc(C.errMsg(e)), 'error'));
+      } }]);
+    return true;
   }
 
   // ------------------------------------------------------------------ utilidades de UI
@@ -521,5 +556,5 @@
     route();
   }
 
-  SQ.App = { levelInfo, elementOf, elementCard, wildcards, useWildcard, recordChallenge, challengeXp, settings, saveSettings, store, progress, saveProgress, useCloudProgress, useGuestProgress, isCloud: () => cloudMode, record, streak, updateHud, today, localDate, toast, modal, tabs, pageHead, card, molCard, openInBuilder, renderExercise, Runner, registerView, start, hydrate, esc, NAV, route, pendingMol: null, LEVELS, lvlBars };
+  SQ.App = { offerImport, levelInfo, elementOf, elementCard, wildcards, useWildcard, recordChallenge, challengeXp, settings, saveSettings, store, progress, saveProgress, useCloudProgress, useGuestProgress, isCloud: () => cloudMode, record, streak, updateHud, today, localDate, toast, modal, tabs, pageHead, card, molCard, openInBuilder, renderExercise, Runner, registerView, start, hydrate, esc, NAV, route, pendingMol: null, LEVELS, lvlBars };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -21,6 +21,6 @@ drop function if exists public.handle_new_user(), public.touch_updated_at(), pub
   public.join_group(text), public.finish_exam(uuid), public.award_achievements(), public.level_for_xp(integer),
   public.challenge_xp(smallint, smallint), public.user_total_xp(uuid), public.wildcards_available(uuid), public.username_available(text),
   public.delete_my_account(), public.weekly_ranking(integer), public.use_wildcard(text), public.check_avatar(),
-  public.check_challenge_date(), public.check_wildcard() cascade;
+  public.check_challenge_date(), public.check_wildcard(), public.guard_attempt_date() cascade;
 
 drop type if exists public.user_role, public.exam_mode, public.formula_mode, public.ui_theme, public.wildcard_context cascade;

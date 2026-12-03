@@ -98,7 +98,7 @@
           <div class="seg" id="lab-ov"><button data-o="">${I('eye', 15)} Normal</button><button data-o="num">${I('sliders', 15)} Numeración</button><button data-o="cls">${I('layers', 15)} Tipo de C</button><button data-o="hyb">${I('atom', 15)} Hibridación</button></div>
           <span class="spacer"></span>
           <select class="select sm" id="lab-ex" style="max-width:220px"><option value="">${'Ejemplos del curso…'}</option>${EXAMPLES.map(([n, t]) => `<option value="${esc(n)}">${esc(t)}: ${esc(n)}</option>`).join('')}</select>
-          <button class="btn ghost sm" id="lab-png">${I('download', 15)} PNG</button>${SQ.Cloud && SQ.Cloud.enabled ? `<button class="btn soft sm" id="lab-cloud">${I('save', 15)} Guardar en mi cuenta</button>` : ''}<button class="btn ghost sm" id="lab-save">${I('save', 15)} Archivo</button><label class="btn ghost sm" data-tip="Abrir un archivo .json guardado">${I('folder', 15)} Abrir<input type="file" id="lab-open" accept=".json" hidden></label>
+          <button class="btn ghost sm" id="lab-png">${I('download', 15)} PNG</button>${SQ.Cloud && SQ.Cloud.enabled ? `<button class="btn soft sm" id="lab-cloud">${I('save', 15)} Guardar en mi cuenta</button>` : ''}
         </div>
         <div class="lab-canvas"></div>
       </div>
@@ -128,8 +128,6 @@
       const bg = A.modal('Guardar en mi cuenta', `<div class="field"><label>Nombre</label><input class="input" id="mt" maxlength="120" value="${esc(r.ok ? r.name : 'Mi molécula')}"></div><p class="hint">Si ya existe una con el mismo nombre, se reemplaza.</p>`, [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Guardar', cls: 'primary', onClick: m => { const t = m.querySelector('#mt').value.trim(); if (!t) return false; SQ.Cloud.saveMolecule(t, editor.getMolecule()).then(() => A.toast(`${I('check')} Guardada en tu cuenta`, 'ok')).catch(e => A.toast(esc(SQ.Cloud.errMsg(e)), 'error')); } }]);
       setTimeout(() => { const i = bg.querySelector('#mt'); i.focus(); i.select(); }, 30);
     };
-    lab.querySelector('#lab-save').onclick = () => SQ.Render.saveBlob(new Blob([JSON.stringify(editor.mol.toJSON())], { type: 'application/json' }), fileName() + '.json');
-    lab.querySelector('#lab-open').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { editor.setMolecule(SQ.Molecule.fromJSON(JSON.parse(t))); } catch (err) { A.toast('Archivo no válido', 'error'); } }); };
     const fileName = () => { const r = SQ.Namer.name(editor.mol); return (r.ok ? r.name : 'molecula').replace(/[^\w\-áéíóúñ,()]+/gi, '_').slice(0, 60); };
     const CLS_COL = ['#94a3b8', '#22c55e', '#0ea5e9', '#f59e0b', '#ef4444'];
 
@@ -342,11 +340,6 @@
     const L = A.levelInfo();
     const tot = Object.values(A.progress.topics).reduce((s, t) => s + t.attempts, 0);
     const ok = Object.values(A.progress.topics).reduce((s, t) => s + t.correct, 0);
-    // actividad de las últimas 5 semanas
-    const days = []; const d = new Date(); d.setDate(d.getDate() - 34);
-    for (let i = 0; i < 35; i++) { const k = A.localDate(d); days.push([k, A.progress.days[k] || 0]); d.setDate(d.getDate() + 1); }
-    const maxD = Math.max(1, ...days.map(x => x[1]));
-    const heat = `<svg viewBox="0 0 ${35 * 0 + 7 * 22} ${5 * 22}" style="width:100%;max-width:220px">${days.map(([k, n], i) => `<rect x="${(i % 7) * 22}" y="${Math.floor(i / 7) * 22}" width="18" height="18" rx="4" fill="${n ? `color-mix(in srgb, var(--tc) ${25 + 75 * n / maxD}%, var(--panel-3))` : 'var(--panel-3)'}"><title>${k}: ${n}</title></rect>`).join('')}</svg>`;
     const ex = A.progress.exams.slice().reverse();
     const coll = SQ.Elements.list.map(e => {
       let row = e.period, col = e.group; if (e.series) { row = e.period + 3; col = 3 + (e.z - (e.period === 6 ? 57 : 89)); }
@@ -361,16 +354,16 @@
     el.insertAdjacentHTML('beforeend', `<div class="card"><div class="levelup">${A.elementCard(L.el, true)}<div style="flex:1;min-width:0"><h2 style="margin:0">Nivel ${L.lvl}: ${esc(L.el.name)}</h2><p class="muted" style="margin:4px 0 8px">${L.lvl >= 118 ? '¡Completaste la tabla periódica!' : `Te faltan <b>${L.need - L.into} XP</b> para desbloquear el <b>${esc(L.next.name.toLowerCase())}</b> (${esc(L.next.symbol)}).`}</p><div class="bar" style="height:10px"><i style="width:${Math.round(L.pct * 100)}%;background:var(--brand)"></i></div>
         <details class="acc" style="margin-top:12px"><summary>${I('info', 16)} ¿Para qué sirve la experiencia? <span class="chev">${I('chevDown', 16)}</span></summary><div class="acc-body"><ul class="lv-list"><li>${I('atom', 16)} Cada nivel es un elemento: llenas tu tabla periódica (nivel 6 = carbono, 8 = oxígeno…).</li><li>${I('sparkles', 16)} Cada nivel te da <b>1 comodín</b>: en exámenes y retos quita dos opciones incorrectas o te da una pista sin penalización.</li><li>${I('users', 16)} Con cuenta, usas cualquier elemento desbloqueado como avatar y compites en el ranking semanal.</li><li>${I('star', 16)} Ganas XP con cada ejercicio (10 × puntaje), con el reto diario (hasta 40) y con logros.</li></ul></div></details></div></div></div>
       <div class="card"><div class="card-head"><span class="ch-ic">${I('grid', 18)}</span><h3>Tu tabla periódica</h3><span class="sp"></span><span class="card-sub">${L.lvl} de 118 elementos</span></div><div class="coll">${coll}</div></div>
-      <div class="grid3">
-      <div class="card"><div class="card-head"><span class="ch-ic">${I('chart', 18)}</span><h3>Últimos 14 días</h3></div>${bars}</div>
+      <div class="grid2">
+      <div class="card"><div class="card-head"><span class="ch-ic">${I('chart', 18)}</span><h3>Ejercicios en los últimos 14 días</h3></div>${bars}</div>
       <div class="card"><div class="stats" style="margin:0"><div class="stat"><span>Ejercicios</span><b>${tot}</b></div><div class="stat"><span>Correctos</span><b>${ok}</b></div><div class="stat"><span>Racha</span><b>${A.streak()} ${A.streak() === 1 ? "día" : "días"}</b></div><div class="stat"><span>Exámenes</span><b>${A.progress.exams.length}</b></div></div></div>
-      <div class="card"><div class="card-head"><span class="ch-ic">${I('calendar', 18)}</span><h3>Actividad</h3><span class="sp"></span><span class="card-sub">5 semanas</span></div>${heat}</div></div>
+</div>
       <div class="section-title" style="margin-top:20px">${I('chart', 20)}<h2>Por tema</h2></div>
       <div class="topic-grid">${Object.keys(T).map(id => { const t = A.progress.topics[id] || { attempts: 0, points: 0, correct: 0 }; const p = t.attempts ? t.points / t.attempts : 0; const c = SQ.Themes[id].color; return `<a class="tcard" href="#/practica/${id}" style="--tc:${c}">${SQ.Visuals.ring(p, 50, Math.round(p * 100) + '%', 'var(--brand)', 5)}<div class="tc-body"><span class="tc-unit">${esc(T[id].unit)}</span><b>${esc(T[id].name)}</b><p>${t.attempts} intentos · ${t.correct} correctos</p></div></a>`; }).join('')}</div>
       <div class="grid2" style="margin-top:20px">
         ${A.card('Historial de exámenes', 'exam', ex.length ? `<table class="tbl"><tr><th>Fecha</th><th>Preguntas</th><th>Calificación</th><th>Tiempo</th></tr>${ex.map(e => `<tr><td>${new Date(e.date).toLocaleDateString()}</td><td>${e.total}</td><td><span class="chip ${e.grade >= 8 ? 'ok' : e.grade >= 6 ? 'warn' : 'bad'}">${e.grade.toFixed(1)}</span></td><td>${Math.round(e.seconds / 60)} min</td></tr>`).join('')}</table>` : `<div class="empty">${I('exam', 40, { sw: 1.4 })}<p>Aún no has hecho exámenes.</p><a class="btn primary sm" href="#/examen">Hacer uno</a></div>`)}
-        ${A.card('Recomendación', 'bulb', `<p>${recommend()}</p><button class="btn danger sm" id="reset">${I('trash', 15)} Borrar mi progreso</button>`)}</div>`);
-    el.querySelector('#reset').onclick = () => A.modal('Borrar progreso', `<p>Se borrarán tus estadísticas, XP, exámenes y plan guardados en este navegador. No se puede deshacer.${A.isCloud() ? ' Tu historial en la cuenta no se borra.' : ''}</p>`, [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Borrar', cls: 'danger solid', onClick: () => { Object.assign(A.progress, { topics: {}, exams: [], plan: {}, days: {}, xp: 0 }); A.saveProgress(); A.route(); } }]);
+        ${A.card('Recomendación', 'bulb', `<p>${recommend()}</p>${A.isCloud() ? '' : `<button class="btn ghost sm" id="reset">${I('trash', 15)} Borrar el avance de este navegador</button>`}`)}</div>`);
+    if (el.querySelector('#reset')) el.querySelector('#reset').onclick = () => A.modal('Borrar progreso', `<p>Se borrarán tus estadísticas, XP, exámenes y plan guardados en este navegador. No se puede deshacer.${A.isCloud() ? ' Tu historial en la cuenta no se borra.' : ''}</p>`, [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Borrar', cls: 'danger solid', onClick: () => { Object.assign(A.progress, { topics: {}, exams: [], plan: {}, days: {}, xp: 0 }); A.saveProgress(); A.route(); } }]);
     function recommend() {
       const list = Object.keys(T).map(id => { const t = A.progress.topics[id]; return { id, p: t && t.attempts ? t.points / t.attempts : -1, n: t ? t.attempts : 0 }; });
       const none = list.filter(x => x.n === 0);

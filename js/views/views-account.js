@@ -29,8 +29,9 @@
     set(k, s = 60) { try { localStorage.setItem('q3lab.cd.' + k, Date.now() + s * 1000); } catch (e) { /* nada */ } }
   };
   const pending = {
-    get() { try { return JSON.parse(sessionStorage.getItem(PKEY) || 'null'); } catch (e) { return null; } },
-    set(v) { try { v ? sessionStorage.setItem(PKEY, JSON.stringify(v)) : sessionStorage.removeItem(PKEY); } catch (e) { /* nada */ } }
+    // Lo pendiente (correo por confirmar, código por escribir) caduca a las 2 horas.
+    get() { try { const v = JSON.parse(sessionStorage.getItem(PKEY) || 'null'); if (v && Date.now() - (v.t || 0) > 72e5) { sessionStorage.removeItem(PKEY); return null; } return v; } catch (e) { return null; } },
+    set(v) { try { v ? sessionStorage.setItem(PKEY, JSON.stringify(Object.assign({ t: Date.now() }, v))) : sessionStorage.removeItem(PKEY); } catch (e) { /* nada */ } }
   };
 
   // ------------------------------------------------------------------ piezas de formulario
@@ -85,7 +86,7 @@
     // ============================================================ sin sesión
     function guest(top) {
       const p = pending.get();
-      if (screen === 'verificar' || (!screen && p && p.mode === 'signup')) return verify(top, p);
+      if (screen === 'verificar') return verify(top, p);
       if (screen === 'recuperar') return forgot(top);
       if (screen === 'codigo-clave') return recoveryCode(top, p);
       if (screen === 'entrar-codigo') return codeLogin(top);
@@ -96,13 +97,16 @@
     function shell(title, icon, body, foot = '') { box.innerHTML = `<div class="auth-box card"><div class="card-head"><span class="ch-ic">${I(icon)}</span><h3>${title}</h3></div>${body}${foot ? `<div class="auth-foot">${foot}</div>` : ''}</div>`; wire(box); box.querySelectorAll('[data-go]').forEach(b => b.onclick = e => { e.preventDefault(); go(b.dataset.go); }); }
 
     function login(top) {
-      shell('Iniciar sesión', 'lock', `${top}<form id="f" novalidate>
+      const pend = pending.get();
+      const banner = pend && pend.mode === 'signup' ? `<div class="alert info sm pending-banner">${I('info')}<div>Falta confirmar la cuenta de <b>${esc(pend.email)}</b>. <button class="linkbtn" data-go="verificar">Escribir el código</button> · <button class="linkbtn" id="discard">Descartar</button></div></div>` : '';
+      shell('Iniciar sesión', 'lock', `${top}${banner}<form id="f" novalidate>
         ${field('em', 'Correo', inp('em', 'email', 'autocomplete="email" required'))}
         ${field('pw', 'Contraseña', pwInp('pw', 'autocomplete="current-password" required'))}
         <div id="m"></div><button class="btn primary" style="width:100%">${I('arrowRight')} Entrar</button></form>
         <div class="row wrap" style="justify-content:space-between;margin-top:12px"><button class="linkbtn" data-go="recuperar">¿Olvidaste tu contraseña?</button><button class="linkbtn" data-go="entrar-codigo">Entrar con un código al correo</button></div>`,
         `<span class="muted">¿No tienes cuenta?</span> <button class="linkbtn" data-go="crear">Crear una cuenta</button>`);
       const f = box.querySelector('#f');
+      const dis = box.querySelector('#discard'); if (dis) dis.onclick = () => { pending.set(null); render(); };
       const last = pending.get(); if (last && last.email) f.em.value = last.email;
       f.onsubmit = e => { e.preventDefault(); busy(f.querySelector('button.primary'), async () => {
         const email = f.em.value.trim().toLowerCase(), pw = f.pw.value;
@@ -165,12 +169,15 @@
       }); };
     }
 
-    function codeForm(title, icon, intro, email, type, onOk, resend, resendKey) {
+    function codeForm(title, icon, intro, email, type, onOk, resend, resendKey, backTo = '') {
       shell(title, icon, `${intro}<form id="f" novalidate>
         ${field('cd', 'Código de verificación', `<input class="input code-input" id="cd" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="000000">`, 'Revisa también la carpeta de spam o promociones.')}
         <div id="m"></div><button class="btn primary" style="width:100%">${I('check')} Verificar</button></form>
-        <div class="row wrap" style="justify-content:space-between;margin-top:12px"><button class="linkbtn" id="rs">Reenviar código</button><button class="linkbtn" data-go="">Usar otro correo</button></div>`);
+        <div class="row wrap" style="justify-content:space-between;margin-top:12px"><button class="linkbtn" id="rs">Reenviar código</button><button class="linkbtn" id="other">Usar otro correo</button></div>`,
+        `<button class="linkbtn" id="cancel">Cancelar y volver a iniciar sesión</button>`);
       const f = box.querySelector('#f'); const rs = box.querySelector('#rs');
+      box.querySelector('#other').onclick = () => { pending.set(null); go(backTo); };
+      box.querySelector('#cancel').onclick = () => { pending.set(null); go(''); };
       f.cd.focus();
       f.cd.addEventListener('input', () => { f.cd.value = f.cd.value.replace(/\D/g, ''); if (f.cd.value.length >= 6) setMsg(box, 'cd', 'mut', ''); });
       const tick = cdButton(rs, resendKey, 'Reenviar código');
@@ -184,9 +191,9 @@
     }
 
     function verify(top, p) {
-      if (!p || !p.email) return go('crear');
+      if (!p || !p.email) return go('');
       codeForm('Confirma tu correo', 'check', `${top}<p>Te enviamos un código de 6 dígitos a <b>${esc(p.email)}</b>. Escríbelo aquí o abre el botón del correo <b>en este mismo navegador</b>.</p>`, p.email, 'email',
-        () => { pending.set(null); A.toast(`${I('check')} ¡Correo confirmado! Ya tienes tu cuenta.`, 'ok'); }, () => C().resendSignup(p.email), 'signup:' + p.email);
+        () => { pending.set(null); A.toast(`${I('check')} ¡Correo confirmado! Ya tienes tu cuenta.`, 'ok'); }, () => C().resendSignup(p.email), 'signup:' + p.email, 'crear');
     }
 
     function forgot(top) {
@@ -209,14 +216,14 @@
     function recoveryCode(top, p) {
       if (!p || !p.email) return go('recuperar');
       codeForm('Escribe el código', 'lock', `${top}<p>Si <b>${esc(p.email)}</b> tiene una cuenta, le llegó un código de 6 dígitos. Escríbelo para crear tu nueva contraseña.</p>`, p.email, 'recovery',
-        () => { pending.set(null); go('nueva-clave'); }, () => C().sendRecovery(p.email), 'rec:' + p.email);
+        () => { pending.set(null); go('nueva-clave'); }, () => C().sendRecovery(p.email), 'rec:' + p.email, 'recuperar');
     }
 
     function codeLogin(top) {
       const p = pending.get();
       if (p && p.mode === 'login') {
         return codeForm('Entrar con código', 'lock', `${top}<p>Te enviamos un código de acceso a <b>${esc(p.email)}</b>.</p>`, p.email, 'email',
-          () => { pending.set(null); A.toast(`${I('check')} ¡Hola de nuevo!`, 'ok'); }, () => C().sendLoginCode(p.email), 'login:' + p.email);
+          () => { pending.set(null); A.toast(`${I('check')} ¡Hola de nuevo!`, 'ok'); }, () => C().sendLoginCode(p.email), 'login:' + p.email, 'entrar-codigo');
       }
       shell('Entrar con un código', 'lock', `${top}<p class="muted">Si no recuerdas tu contraseña, te mandamos un código de un solo uso para entrar. Después puedes cambiarla en "Seguridad".</p><form id="f" novalidate>
         ${field('em', 'Correo de tu cuenta', inp('em', 'email', 'autocomplete="email"'))}<div id="m"></div><button class="btn primary" style="width:100%">Enviar código</button></form>`,
@@ -306,46 +313,101 @@
       } catch (err) { m.innerHTML = msgBox('error', esc(C().errMsg(err))); }
     }
 
+    /** Pide confirmar identidad con la contraseña o con un código al correo. */
+    function reauth(container, label, onOk) {
+      container.innerHTML = `<p class="small muted">Por seguridad, confirma que eres tú.</p>
+        <form id="ra" novalidate>${field('rp', 'Tu contraseña actual', pwInp('rp', 'autocomplete="current-password"'))}<div id="rm"></div>
+        <div class="row wrap"><button class="btn primary">${label}</button><button type="button" class="linkbtn" id="rc">No recuerdo mi contraseña: enviarme un código</button></div></form>`;
+      wire(container);
+      const f = container.querySelector('#ra');
+      f.onsubmit = e => { e.preventDefault(); busy(f.querySelector('button.primary'), async () => {
+        if (!f.rp.value) return setMsg(container, 'rp', 'bad', 'Escribe tu contraseña.');
+        try { await C().checkPassword(f.rp.value); onOk(f.rp.value); } catch (err) { setMsg(container, 'rp', 'bad', err.code === 'wrong_current' ? 'La contraseña no es correcta.' : esc(C().errMsg(err))); }
+      }); };
+      container.querySelector('#rc').onclick = e => busy(e.currentTarget, async () => {
+        try {
+          if (!cooldown.left('reauth')) { await C().sendReauthCode(); cooldown.set('reauth'); }
+          container.innerHTML = `<p class="small">Te enviamos un código a <b>${esc(C().user.email)}</b>.</p><form id="rcf" novalidate>${field('rcd', 'Código', `<input class="input code-input" id="rcd" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="000000">`)}<div id="rm"></div><button class="btn primary">Confirmar</button></form>`;
+          const g = container.querySelector('#rcf');
+          g.onsubmit = ev => { ev.preventDefault(); busy(g.querySelector('button'), async () => {
+            const code = g.rcd.value.replace(/\D/g, ''); if (code.length < 6) return setMsg(container, 'rcd', 'bad', 'El código tiene 6 dígitos.');
+            try { await C().checkReauthCode(code); onOk(null); } catch (err) { setMsg(container, 'rcd', 'bad', esc(C().errMsg(err))); }
+          }); };
+        } catch (err) { container.querySelector('#rm').innerHTML = msgBox('error', esc(C().errMsg(err))); }
+      });
+    }
+
+    const guestCount = () => Object.values((A.store.get('progress', {}).topics) || {}).reduce((n, t) => n + (t.attempts || 0), 0);
     function securityTab(b) {
       const c = C(), p = c.profile || {};
-      b.innerHTML = `<div class="grid2">
-        <div class="card"><div class="card-head"><span class="ch-ic">${I('lock')}</span><h3>Cambiar contraseña</h3></div><form id="cp" novalidate>
-          ${field('cur', 'Contraseña actual', pwInp('cur', 'autocomplete="current-password"'), '¿No la recuerdas? Cierra sesión y usa "¿Olvidaste tu contraseña?".')}
-          ${field('np', 'Nueva contraseña', pwInp('np', 'autocomplete="new-password"'), 'Mínimo 8 caracteres con letras y números.')}
-          ${field('np2', 'Repite la nueva', pwInp('np2', 'autocomplete="new-password"'))}<div id="m1"></div><button class="btn primary">Cambiar contraseña</button></form></div>
-        <div class="card"><div class="card-head"><span class="ch-ic">${I('info')}</span><h3>Cambiar correo</h3></div><form id="ce" novalidate>
-          <p class="muted small">Correo actual: <b>${esc(c.user.email)}</b>${c.user.new_email ? `<br>Pendiente de confirmar: <b>${esc(c.user.new_email)}</b>` : ''}</p>
-          ${field('ne', 'Nuevo correo', inp('ne', 'email', 'autocomplete="email"'), 'Te llegará un enlace de confirmación (revisa ambos correos).')}<div id="m2"></div><button class="btn soft">Cambiar correo</button></form>
-          <hr class="sep"><div class="card-head"><span class="ch-ic">${I('arrowLeft')}</span><h3>Sesiones</h3></div>
-          <div class="row wrap"><button class="btn ghost" id="out">Cerrar sesión aquí</button><button class="btn ghost" id="outall">Cerrar sesión en todos mis dispositivos</button></div>
-          <p class="hint">Úsalo si entraste en una computadora prestada o crees que alguien más usa tu cuenta.</p></div>
-        <div class="card"><div class="card-head"><span class="ch-ic">${I('download')}</span><h3>Tus datos</h3></div><p class="muted">Descarga todo lo que la app guarda de ti (progreso, exámenes, retos, moléculas) en un archivo JSON.</p><button class="btn soft" id="exp">${I('download', 16)} Descargar mis datos</button></div>
-        <div class="card danger-zone"><div class="card-head"><span class="ch-ic" style="color:var(--bad)">${I('trash')}</span><h3>Borrar mi cuenta</h3></div><p class="muted">Se borran para siempre tu cuenta, tu progreso, tus retos y tus moléculas. Tu avance local en este navegador no se toca.</p>
-          ${field('dc', `Escribe <b>${esc(p.username || '')}</b> para confirmar`, inp('dc', 'text', 'autocomplete="off"'))}<div id="m3"></div><button class="btn danger solid" id="del" disabled>Borrar mi cuenta</button></div></div>`;
-      wire(b);
-      const cp = b.querySelector('#cp'); const upd = meter(b, 'np', () => [p.username, p.display_name]);
-      cp.onsubmit = e => { e.preventDefault(); busy(cp.querySelector('button.primary'), async () => {
-        if (!cp.cur.value) return setMsg(b, 'cur', 'bad', 'Escribe tu contraseña actual.');
-        if (!upd().ok) return;
-        if (cp.np.value === cp.cur.value) return setMsg(b, 'np', 'bad', 'La nueva debe ser distinta de la actual.');
-        if (cp.np.value !== cp.np2.value) return setMsg(b, 'np2', 'bad', 'No coinciden.');
-        try { await c.changePassword(cp.cur.value, cp.np.value); cp.reset(); b.querySelector('#m1').innerHTML = msgBox('ok', 'Listo: tu contraseña se cambió.'); }
-        catch (err) { if (err.code === 'wrong_current') setMsg(b, 'cur', 'bad', 'La contraseña actual no es correcta.'); else b.querySelector('#m1').innerHTML = msgBox('error', esc(c.errMsg(err))); }
-      }); };
-      const ce = b.querySelector('#ce');
-      ce.onsubmit = e => { e.preventDefault(); busy(ce.querySelector('button'), async () => {
-        const ne = ce.ne.value.trim().toLowerCase();
-        if (!emailOk(ne)) return setMsg(b, 'ne', 'bad', 'Escribe un correo válido.');
-        if (ne === c.user.email) return setMsg(b, 'ne', 'bad', 'Es el mismo correo que ya tienes.');
-        try { await c.changeEmail(ne); b.querySelector('#m2').innerHTML = msgBox('ok', `Te enviamos un enlace a <b>${esc(ne)}</b> (y un aviso a tu correo actual). El cambio se aplica al confirmar.`); }
-        catch (err) { b.querySelector('#m2').innerHTML = msgBox('error', esc(c.errMsg(err))); }
-      }); };
-      b.querySelector('#out').onclick = async () => { await c.signOut(false); A.toast('Sesión cerrada'); };
-      b.querySelector('#outall').onclick = () => A.modal('Cerrar sesión en todos lados', '<p>Se cerrará tu sesión en todos los navegadores y dispositivos, incluido este.</p>', [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Cerrar todas', cls: 'primary', onClick: async () => { await c.signOut(true); A.toast('Sesiones cerradas'); } }]);
-      b.querySelector('#exp').onclick = e => busy(e.currentTarget, async () => { try { const d = await c.exportData(); SQ.Render.saveBlob(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }), `mis-datos-quimica3-${A.today()}.json`); } catch (err) { A.toast(esc(c.errMsg(err)), 'error'); } });
-      const dc = b.querySelector('#dc'), del = b.querySelector('#del');
-      dc.oninput = () => { del.disabled = dc.value.trim().toLowerCase() !== String(p.username || '').toLowerCase(); };
-      del.onclick = () => A.modal('¿Borrar tu cuenta para siempre?', '<p>Esta acción no se puede deshacer.</p>', [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Sí, borrar', cls: 'danger solid', onClick: async () => { try { await c.deleteAccount(); A.toast('Tu cuenta fue borrada'); } catch (err) { b.querySelector('#m3').innerHTML = msgBox('error', esc(c.errMsg(err))); } } }]);
+      const since = c.user.created_at ? new Date(c.user.created_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+      const row = (id, icon, title, sub, btn, danger) => `<div class="sec-row ${danger ? 'danger' : ''}" id="row-${id}"><div class="sec-top"><span class="ic-b">${I(icon, 18)}</span><div class="tx"><b>${title}</b><span>${sub}</span></div>${btn ? `<button class="btn ${danger ? 'danger' : 'soft'} sm" data-open="${id}">${btn}</button>` : ''}</div><div class="sec-body" id="body-${id}" hidden></div></div>`;
+      b.innerHTML = `<div class="card"><div class="sec-list">
+        ${row('pw', 'lock', 'Contraseña', 'Cámbiala si crees que alguien más la conoce.', 'Cambiar')}
+        ${row('em', 'info', 'Correo', `${esc(c.user.email)}${c.user.new_email ? ` · pendiente de confirmar: <b>${esc(c.user.new_email)}</b>` : ''}`, 'Cambiar')}
+        ${row('ses', 'users', 'Sesiones', 'Cierra tu sesión aquí o en todos tus dispositivos.', 'Administrar')}
+        ${guestCount() && !A.store.get('imported.' + c.user.id) ? row('data', 'refresh', 'Avance sin cuenta', `En este navegador tienes ${guestCount()} ejercicios hechos sin cuenta.`, 'Pasar a mi cuenta') : ''}
+        ${row('del', 'trash', 'Borrar cuenta', `Cuenta creada el ${since}. Borrarla elimina todo tu progreso en la nube.`, 'Borrar…', true)}
+      </div></div>`;
+      const open = (id, fill) => {
+        b.querySelectorAll('.sec-body').forEach(x => { if (x.id !== 'body-' + id) { x.hidden = true; x.innerHTML = ''; } });
+        const body = b.querySelector('#body-' + id); if (!body.hidden) { body.hidden = true; body.innerHTML = ''; return; }
+        body.hidden = false; fill(body);
+      };
+      const done = (body, html) => { body.innerHTML = msgBox('ok', html); setTimeout(() => { if (body.isConnected) { body.hidden = true; body.innerHTML = ''; } }, 6000); };
+      const handlers = {
+        pw: body => {
+          body.innerHTML = `<form id="cp" novalidate>${field('cur', 'Contraseña actual', pwInp('cur', 'autocomplete="current-password"'))}
+            ${field('np', 'Nueva contraseña', pwInp('np', 'autocomplete="new-password"'), 'Mínimo 8 caracteres con letras y números.')}
+            ${field('np2', 'Repite la nueva', pwInp('np2', 'autocomplete="new-password"'))}<div id="m1"></div>
+            <div class="row wrap"><button class="btn primary">Guardar</button><button type="button" class="linkbtn" id="forgot">No recuerdo la actual</button></div></form>`;
+          wire(body);
+          const cp = body.querySelector('#cp'); const upd = meter(body, 'np', () => [p.username, p.display_name]);
+          cp.onsubmit = e => { e.preventDefault(); busy(cp.querySelector('button.primary'), async () => {
+            if (!cp.cur.value) return setMsg(body, 'cur', 'bad', 'Escribe tu contraseña actual.');
+            if (!upd().ok) return;
+            if (cp.np.value === cp.cur.value) return setMsg(body, 'np', 'bad', 'La nueva debe ser distinta de la actual.');
+            if (cp.np.value !== cp.np2.value) return setMsg(body, 'np2', 'bad', 'No coinciden.');
+            try { await c.changePassword(cp.cur.value, cp.np.value); done(body, 'Tu contraseña se cambió.'); }
+            catch (err) { if (err.code === 'wrong_current') setMsg(body, 'cur', 'bad', 'La contraseña actual no es correcta.'); else body.querySelector('#m1').innerHTML = msgBox('error', esc(c.errMsg(err))); }
+          }); };
+          body.querySelector('#forgot').onclick = () => reauth(body, 'Continuar', () => {
+            body.innerHTML = `<form id="np" novalidate>${field('n1', 'Nueva contraseña', pwInp('n1', 'autocomplete="new-password"'), 'Mínimo 8 caracteres con letras y números.')}${field('n2', 'Repítela', pwInp('n2', 'autocomplete="new-password"'))}<div id="m1"></div><button class="btn primary">Guardar</button></form>`;
+            wire(body); const u2 = meter(body, 'n1', () => [p.username, p.display_name]); const g = body.querySelector('#np');
+            g.onsubmit = ev => { ev.preventDefault(); busy(g.querySelector('button'), async () => {
+              if (!u2().ok) return; if (g.n1.value !== g.n2.value) return setMsg(body, 'n2', 'bad', 'No coinciden.');
+              try { await c.setNewPassword(g.n1.value); done(body, 'Tu contraseña se cambió.'); } catch (err) { body.querySelector('#m1').innerHTML = msgBox('error', esc(c.errMsg(err))); }
+            }); };
+          });
+        },
+        em: body => {
+          body.innerHTML = `<form id="ce" novalidate>${field('ne', 'Nuevo correo', inp('ne', 'email', 'autocomplete="email"'), 'Te llegará un enlace a cada correo; el cambio se aplica al confirmar los dos.')}<div id="m2"></div><button class="btn primary">Enviar confirmación</button></form>`;
+          const ce = body.querySelector('#ce');
+          ce.onsubmit = e => { e.preventDefault(); busy(ce.querySelector('button'), async () => {
+            const ne = ce.ne.value.trim().toLowerCase();
+            if (!emailOk(ne)) return setMsg(body, 'ne', 'bad', 'Escribe un correo válido.');
+            if (ne === c.user.email) return setMsg(body, 'ne', 'bad', 'Es el mismo correo que ya tienes.');
+            try { await c.changeEmail(ne); body.innerHTML = msgBox('ok', `Revisa <b>${esc(ne)}</b> y tu correo actual, y abre los enlaces de confirmación.`); }
+            catch (err) { body.querySelector('#m2').innerHTML = msgBox('error', esc(c.errMsg(err))); }
+          }); };
+        },
+        ses: body => {
+          body.innerHTML = `<div class="row wrap"><button class="btn ghost" id="out">Cerrar sesión aquí</button><button class="btn ghost" id="outall">Cerrar sesión en todos mis dispositivos</button></div><p class="hint">Usa "todos" si entraste en una computadora prestada o crees que alguien más usa tu cuenta.</p>`;
+          body.querySelector('#out').onclick = async () => { await c.signOut(false); A.toast('Sesión cerrada'); };
+          body.querySelector('#outall').onclick = () => A.modal('Cerrar sesión en todos lados', '<p>Se cerrará tu sesión en todos los navegadores y dispositivos, incluido este.</p>', [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Cerrar todas', cls: 'primary', onClick: async () => { await c.signOut(true); A.toast('Sesiones cerradas'); } }]);
+        },
+        data: () => { A.offerImport(c.user.id, true); },
+        del: body => {
+          body.innerHTML = `<div class="alert error sm">${I('alert')}<div>Se borran <b>para siempre</b> tu cuenta, tu XP, retos, logros y moléculas. No se puede deshacer.</div></div><div id="ra"></div>`;
+          reauth(body.querySelector('#ra'), 'Continuar', () => {
+            body.innerHTML = `<p>Último paso: escribe <b>${esc(p.username || '')}</b> para confirmar.</p>${field('dc', 'Tu usuario', inp('dc', 'text', 'autocomplete="off"'))}<div id="m3"></div><button class="btn danger solid" id="del" disabled>Borrar mi cuenta para siempre</button>`;
+            const dc = body.querySelector('#dc'), del = body.querySelector('#del');
+            dc.oninput = () => { del.disabled = dc.value.trim().toLowerCase() !== String(p.username || '').toLowerCase(); };
+            del.onclick = () => busy(del, async () => { try { await c.deleteAccount(); A.toast('Tu cuenta fue borrada. Puedes crear una nueva cuando quieras.'); screen = null; location.hash = '#/cuenta'; } catch (err) { body.querySelector('#m3').innerHTML = msgBox('error', esc(c.errMsg(err))); } });
+          });
+        }
+      };
+      b.querySelectorAll('[data-open]').forEach(x => x.onclick = () => x.dataset.open === 'data' ? handlers.data() : open(x.dataset.open, handlers[x.dataset.open]));
     }
 
     off = C().on(() => { const st = C().status + (C().user ? C().user.id : ''); if (st !== lastStatus) { lastStatus = st; render(); } });

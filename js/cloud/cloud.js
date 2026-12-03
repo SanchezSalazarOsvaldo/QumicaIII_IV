@@ -115,6 +115,7 @@
       await flush();
       await pull();
       setStatus('online');
+      if (SQ.App && SQ.App.offerImport) setTimeout(() => SQ.App.offerImport(u.id), 600);
     } catch (e) { console.warn(e); setStatus('error'); }
   }
 
@@ -240,19 +241,43 @@
       chk(await client.auth.updateUser({ password: next }));
     },
     async changeEmail(email) { needUser(); chk(await client.auth.updateUser({ email }, { emailRedirectTo: location.origin + location.pathname })); },
-    async signOut(everywhere) { if (client) await client.auth.signOut({ scope: everywhere ? 'global' : 'local' }); },
-    async deleteAccount() { needUser(); chk(await client.rpc('delete_my_account')); try { localStorage.removeItem(QKEY); } catch (e) { /* nada */ } await client.auth.signOut({ scope: 'local' }); },
+    async signOut(everywhere) { try { sessionStorage.removeItem('q3lab.pendingAuth'); } catch (e) { /* nada */ } if (client) await client.auth.signOut({ scope: everywhere ? 'global' : 'local' }); },
+    /** Confirma la identidad con la contraseña (sin cambiar la sesión). */
+    async checkPassword(password) {
+      needUser();
+      const r = await client.auth.signInWithPassword({ email: user.email, password });
+      if (r.error) { const e = new Error('La contraseña no es correcta.'); e.code = 'wrong_current'; throw e; }
+    },
+    /** Confirma la identidad con un código enviado al correo (para quien no recuerda su contraseña). */
+    async sendReauthCode() { needUser(); chk(await client.auth.signInWithOtp({ email: user.email, options: { shouldCreateUser: false } })); },
+    async checkReauthCode(code) { needUser(); chk(await client.auth.verifyOtp({ email: user.email, token: String(code).replace(/\D/g, ''), type: 'email' })); },
+    /** Sube el progreso que se hizo sin cuenta en este navegador. Devuelve un resumen. */
+    async importGuest(P) {
+      needUser();
+      const kinds = new Set(); Object.keys(SQ.Generators.GEN).forEach(t => SQ.Generators.GEN[t].forEach(g => kinds.add(t + '/' + g.id)));
+      const old = new Date(Date.now() - 8 * 864e5).toISOString(); // fuera de la semana: no cuenta para el ranking
+      const rows = [];
+      Object.entries(P.topics || {}).forEach(([topic, t]) => Object.entries(t.kinds || {}).forEach(([kind, k]) => {
+        if (!kinds.has(topic + '/' + kind) || !k.attempts) return;
+        const n = Math.min(k.attempts, 200), avg = Math.max(0, Math.min(1, k.points / k.attempts));
+        for (let i = 0; i < n; i++) rows.push({ topic_code: topic, kind_code: kind, level_code: 'medio', answer_type: 'text', prompt_text: 'Importado del modo sin cuenta', score: Math.round(avg * 100) / 100, created_at: old });
+      }));
+      const capped = rows.slice(0, 1500);
+      for (let i = 0; i < capped.length; i += 200) chk(await client.from('exercise_attempts').insert(capped.slice(i, i + 200)));
+      const weeks = Object.keys(P.plan || {}).filter(k => P.plan[k]).map(k => ({ week_no: +k + 1 }));
+      if (weeks.length) chk(await client.from('study_plan_progress').upsert(weeks, { onConflict: 'user_id,week_no', ignoreDuplicates: true }));
+      const today = new Date(), keys = [0, 1].map(d => { const x = new Date(today.getTime() - d * 864e5); return new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 10); });
+      let ch = 0;
+      for (const k of keys) { const c = (P.challenges || {})[k]; if (c) { const r = await client.from('daily_challenge_results').insert({ challenge_date: k, correct: c.correct, total: c.total, seconds: c.seconds || 0 }); if (!r.error) ch++; } }
+      await client.rpc('award_achievements');
+      await pull();
+      return { attempts: capped.length, weeks: weeks.length, challenges: ch };
+    },
+    async deleteAccount() { needUser(); chk(await client.rpc('delete_my_account')); try { localStorage.removeItem(QKEY); sessionStorage.removeItem('q3lab.pendingAuth'); } catch (e) { /* nada */ } await client.auth.signOut({ scope: 'local' }); },
     async updateProfile(fields) {
       needUser();
       profile = chk(await client.from('profiles').update(fields).eq('id', user.id).select('id, username, display_name, avatar_symbol, show_in_ranking, created_at').single());
       emit();
-    },
-    async exportData() {
-      needUser();
-      const tables = ['profiles', 'user_settings', 'exercise_attempts', 'exams', 'daily_challenge_results', 'wildcard_uses', 'study_plan_progress', 'user_achievements', 'saved_molecules'];
-      const out = { exportado: new Date().toISOString(), correo: user.email };
-      for (const t of tables) { const col = t === 'profiles' ? 'id' : 'user_id'; out[t] = chk(await client.from(t).select('*').eq(col, user.id)); }
-      return out;
     },
 
     // ----- progreso

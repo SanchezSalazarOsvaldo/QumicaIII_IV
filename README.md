@@ -33,7 +33,7 @@ Con Node.js instalado: `npm test`. Verifica la nomenclatura (estructura → nomb
 
 | Sección | Qué puedes hacer |
 |---|---|
-| **Laboratorio molecular** | Armar compuestos estilo Canva: arrastra átomos, grupos funcionales, radicales y anillos; dibuja cadenas arrastrando; clic en un enlace para hacerlo doble o triple. **La valencia se respeta siempre**: un carbono solo acepta 4 enlaces, el oxígeno 2, el nitrógeno 3, los halógenos 1…; si intentas pasarte, el átomo se sacude y aparece un aviso. Al pasar el cursor sobre un átomo ves sus enlaces usados y libres, sus H, su hibridación y si es carbono 1°, 2°, 3° o 4°. Obtienes al instante el **nombre** (estilo del curso, IUPAC actual y nombre común), la explicación de por qué se llama así, la fórmula molecular y semidesarrollada, la masa molar, el tipo de carbonos (1°, 2°, 3°, 4°), la hibridación y la numeración. Puedes **validar el nombre que tú escribas**, dibujar a partir de un nombre, exportar PNG/SVG y guardar o abrir archivos. |
+| **Laboratorio molecular** | Armar compuestos estilo Canva: arrastra átomos, grupos funcionales, radicales y anillos; dibuja cadenas arrastrando; clic en un enlace para hacerlo doble o triple. **La valencia se respeta siempre**: un carbono solo acepta 4 enlaces, el oxígeno 2, el nitrógeno 3, los halógenos 1…; si intentas pasarte, el átomo se sacude y aparece un aviso. Al pasar el cursor sobre un átomo ves sus enlaces usados y libres, sus H, su hibridación y si es carbono 1°, 2°, 3° o 4°. Obtienes al instante el **nombre** (estilo del curso, IUPAC actual y nombre común), la explicación de por qué se llama así, la fórmula molecular y semidesarrollada, la masa molar, el tipo de carbonos (1°, 2°, 3°, 4°), la hibridación y la numeración. Puedes **validar el nombre que tú escribas**, dibujar a partir de un nombre, descargar la imagen en PNG y guardarla en tu cuenta. |
 | **Nomenclatura** | Nombre ↔ estructura en ambos sentidos, reglas, tabla de grupos funcionales, radicales y raíces numéricas, y práctica. |
 | **Isomería** | Genera **todos** los isómeros estructurales de una fórmula (C₅H₁₂, C₄H₁₀O, C₄H₈O₂…) y clasifica el tipo de isomería entre dos compuestos. |
 | **Tipos y mecanismos** | Rupturas homolítica y heterolítica animadas, reactivos nucleófilos, electrófilos y radicales, y efecto inductivo visual. |
@@ -45,7 +45,7 @@ Con Node.js instalado: `npm test`. Verifica la nomenclatura (estructura → nomb
 | **Práctica por tema** | Cada tema tiene su propio **generador de ejercicios**: las moléculas, los reactivos y los valores se crean al momento, así que nunca se repiten. Cada ejercicio viene **ilustrado** (cilindros con émbolo y manómetro, vasos, buretas, termómetros, balanza, reacciones con el producto oculto), con pistas, validación en vivo de lo que escribes, XP, niveles, rachas y meta diaria. Hay 3 niveles y varios tipos de ejercicio (nombrar, dibujar, opción múltiple, numéricos y de teoría). |
 | **Exámenes y simulacros** | Simulacros por unidad, examen final o examen personalizado, con temporizador, modo de calificación al final o modo guiado, calificación de 0 a 10 y revisión con la solución de cada pregunta. |
 | **Mi progreso** | Aciertos por tema, historial de exámenes y recomendación del tema a reforzar. |
-| **Mi cuenta** | Registro con validación, confirmación por código, recuperación de contraseña, ranking semanal, logros, avatar, moléculas guardadas y seguridad (cambiar contraseña o correo, cerrar sesiones, exportar o borrar datos). |
+| **Mi cuenta** | Registro con validación, confirmación por código, recuperación de contraseña, ranking semanal, logros, avatar, moléculas guardadas y seguridad (cambiar contraseña o correo, cerrar sesiones, borrar cuenta). |
 | **Guía de estudio** | Resumen de toda la teoría del curso con buscador. |
 | **Tabla periódica** | Masas atómicas, números de oxidación y calculadora de masa molar y composición porcentual. |
 
@@ -67,7 +67,8 @@ La app funciona **sin cuenta**: todo el contenido está disponible y el progreso
 - **Avatar:** cualquier elemento que ya desbloqueaste.
 - **Logros** con XP extra.
 - **Moléculas guardadas** desde el laboratorio.
-- **Exportar tus datos** o **borrar tu cuenta** cuando quieras.
+- **Pasar a tu cuenta** lo que hiciste sin cuenta en ese navegador (te lo ofrece al entrar por primera vez).
+- **Borrar tu cuenta** cuando quieras.
 
 Si se va el internet, la app guarda tus respuestas en una cola y las sube al reconectar.
 
@@ -97,7 +98,10 @@ En **SQL Editor → New query**, ejecuta en este orden:
 1. **Solo si ya habías ejecutado una versión anterior:** `supabase/reset.sql`. Borra las tablas viejas, incluidas las de profesores y grupos.
 2. `supabase/migrations/20261203000100_schema.sql`
 3. `supabase/migrations/20261203000200_security.sql`
-4. `supabase/seed.sql` (temas, tipos de ejercicio, tabla periódica, plan y logros)
+4. `supabase/migrations/20261203000300_import_guard.sql`
+5. `supabase/seed.sql` (temas, tipos de ejercicio, tabla periódica, plan y logros)
+
+> Si ya ejecutaste las del 3 de diciembre (`…000100` y `…000200`), solo te falta `…000300_import_guard.sql`.
 
 El diseño completo, el diagrama entidad-relación y las reglas de seguridad están en [`docs/database.md`](docs/database.md).
 
@@ -132,11 +136,11 @@ En Vercel y Render, las variables `SUPABASE_URL` y `SUPABASE_ANON_KEY` generan e
 - **Entrar con un código:** si no recuerdas la contraseña y quieres entrar de inmediato.
 - **Enlaces vencidos, usados o abiertos en otro navegador:** mensaje claro y opción de pedir otro.
 - **Seguridad:**
-  - cambiar la contraseña (pide la actual);
+  - cambiar la contraseña (pide la actual o un código si no la recuerdas);
   - cambiar el correo (se confirma desde los dos);
   - cerrar sesión aquí o en todos tus dispositivos;
-  - descargar tus datos;
-  - borrar tu cuenta (escribiendo tu usuario para confirmar).
+  - borrar tu cuenta (pide tu contraseña o un código y luego escribir tu usuario).
+- Las opciones delicadas están ocultas hasta que haces clic en "Cambiar" o "Borrar…", y hay un menú en tu avatar (arriba a la derecha) para ir a tu cuenta o cerrar sesión.
 
 ### Variables de entorno
 | Variable | Valor |
