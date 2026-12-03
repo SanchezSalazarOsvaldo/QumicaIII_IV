@@ -1,0 +1,19 @@
+# Blueprint de Render: sirve la app y la API pequeña (server.js) sin dependencias.
+services:
+  - type: web
+    name: quimica3-lab
+    runtime: node
+    plan: free
+    buildCommand: "echo sin dependencias"
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false
