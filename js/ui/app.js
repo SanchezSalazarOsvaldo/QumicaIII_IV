@@ -260,7 +260,7 @@
       let s = `<div class="fb-head">${SQ.Visuals.fbIcon(r.revealed ? 'partial' : kind)}<div><div class="fb-title">${title}</div><div class="fb-msg">${esc(r.feedback)}</div></div>${xp > 0 ? `<span class="fb-xp">+${xp} XP</span>` : ''}</div>`;
       let sol = ex.solution || '';
       if (ex.solutionMols) sol += `<div class="mol-row">${ex.solutionMols.map(m => `<div class="mol-card">${SQ.Render.svg(m.mol, { maxW: 340, maxH: 230 })}<div class="cap">${esc(SQ.Namer.name(m.mol).name || '')}</div></div>`).join('')}</div>`;
-      if (ex.solutionReaction) sol += `<div class="equation-wrap">${SQ.Render.reaction(ex.solutionReaction, { maxW: 230, maxH: 170 })}</div>`;
+      if (ex.solutionReaction) sol += `<div class="equation-wrap">${SQ.Render.reaction(ex.solutionReaction, { maxW: 230, maxH: 170, strip: false })}</div>`;
       if (sol) s += kind === 'ok' && !r.revealed ? `<details class="acc" style="margin-top:12px"><summary>${I('book', 17)} Ver explicación <span class="chev">${I('chevDown', 16)}</span></summary><div class="acc-body solution">${sol}</div></details>` : `<div class="solution-box"><div class="lbl">${I('bulb', 15)} Solución paso a paso</div><div class="solution">${sol}</div></div>`;
       s += `<div class="next-row"></div>`;
       fb.innerHTML = s;
@@ -316,9 +316,10 @@
             if (n == null || isNaN(n)) { inp.classList.add('invalid'); state.innerHTML = `${I('alert', 15)} no es un número`; }
             else { state.classList.add('ok'); state.innerHTML = `${I('check', 15)} ${SQ.Gases ? SQ.Gases.fmt(n, 4) : n}`; }
           } else if (ex.answerType === 'name' && SQ.Parser) {
-            const p = SQ.Parser.parse(v);
-            if (p.ok) { state.classList.add('ok'); state.innerHTML = `${I('check', 15)} ${p.mol.formula()}`; }
-            else { state.innerHTML = `${I('pencil', 15)} nombre incompleto`; }
+            const parts = SQ.Generators.splitNames(v);
+            const ps = parts.map(x => SQ.Parser.parse(x));
+            if (ps.every(p => p.ok)) { state.classList.add('ok'); state.innerHTML = `${I('check', 15)} ${ps.length > 1 ? ps.length + ' nombres válidos' : ps[0].mol.formula()}`; }
+            else { state.innerHTML = `${I('pencil', 15)} ${ps.length > 1 ? `revisa el nombre ${ps.findIndex(p => !p.ok) + 1}` : 'nombre incompleto'}`; }
           }
         };
         inp.onkeydown = e => { if (e.key === 'Enter') submit(); };
@@ -444,14 +445,14 @@
         if (n.dataset.mol) {
           const p = SQ.Parser.parse(n.dataset.mol);
           n.className += ' mol-card';
-          n.innerHTML = p.ok ? `${SQ.Render.svg(p.mol, { maxW: 170, maxH: 120 })}<div class="cap">${esc(n.dataset.mol)}</div>` : '';
+          n.innerHTML = p.ok ? `${SQ.Render.svg(p.mol, { maxW: 170, maxH: 120 })}${n.dataset.nocap ? '' : `<div class="cap">${esc(n.dataset.mol)}</div>`}` : '';
           return;
         }
         if (n.dataset.syn) {
           let mol = SQ.Parser.parse('benceno').mol; let html = '';
           n.dataset.syn.split(',').forEach((k, i) => {
             const [id, o] = SYN[k]; const r = runCatalog(id, [mol], o);
-            html += `<div class="rg-step"><span class="sn">${i + 1}</span>${SQ.Render.reaction(r, { maxW: 150, maxH: 120 })}</div>`;
+            html += `<div class="rg-step"><span class="sn">${i + 1}</span>${SQ.Render.reaction(r, { maxW: 150, maxH: 120, strip: false })}</div>`;
             mol = r.products.find(x => x.mol).mol;
           });
           n.innerHTML = html; return;

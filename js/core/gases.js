@@ -5,7 +5,7 @@
 
   // ------------------------------------------------------------------ unidades (factor a la unidad base)
   const UNITS = {
-    P: { base: 'atm', label: 'Presión', units: { atm: 1, mmHg: 1 / 760, torr: 1 / 760, Pa: 1 / 101325, kPa: 1 / 101.325, bar: 1 / 1.01325, psi: 1 / 14.6959, 'kg/cm²': 1 / 1.033227 } },
+    P: { base: 'atm', label: 'Presión', units: { atm: 1, mmHg: 1 / 760, cmHg: 1 / 76, inHg: 1 / 29.92, torr: 1 / 760, Pa: 1 / 101325, kPa: 1 / 101.325, bar: 1 / 1.01325, psi: 1 / 14.6959, 'kg/cm²': 1 / 1.033227 } },
     V: { base: 'L', label: 'Volumen', units: { L: 1, mL: 0.001, 'cm³': 0.001, 'dm³': 1, 'm³': 1000, 'ft³': 28.3168, gal: 3.78541 } },
     m: { base: 'g', label: 'Masa', units: { g: 1, mg: 0.001, kg: 1000, lb: 453.592, ton: 1e6 } },
     n: { base: 'mol', label: 'Cantidad de sustancia', units: { mol: 1, mmol: 0.001 } },

@@ -14,6 +14,9 @@
     ['atm', 'atmósfera', 'presión del aire al nivel del mar', '1 atm = 760 mmHg = 101 325 Pa = 1.013 bar = 14.7 psi'],
     ['mmHg', 'milímetro de mercurio', 'presión que sostiene 1 mm de columna de mercurio', '760 mmHg = 1 atm'],
     ['torr', 'torricelli', 'igual que 1 mmHg', '1 torr = 1 mmHg'],
+    ['cmHg', 'centímetro de mercurio', 'columna de mercurio de 1 cm', '76 cmHg = 1 atm · 1 cmHg = 10 mmHg'],
+    ['inHg', 'pulgada de mercurio (pulg Hg)', 'columna de mercurio de 1 pulgada (2.54 cm)', '29.92 inHg = 1 atm · 1 inHg = 25.4 mmHg'],
+    ['kg/cm²', 'kilogramo-fuerza por cm²', 'muy usada en manómetros industriales', '1.033 kg/cm² = 1 atm'],
     ['Pa', 'pascal (SI)', '1 newton aplicado sobre 1 m²', '1 kPa = 1000 Pa · 101.325 kPa = 1 atm'],
     ['bar', 'bar', 'casi una atmósfera', '1 bar = 100 000 Pa = 0.987 atm'],
     ['psi', 'libra por pulgada cuadrada', 'unidad de las llantas y manómetros', '14.7 psi = 1 atm'],
@@ -114,7 +117,7 @@
       const out = container.querySelector('#out');
       try {
         const r = G.solveLaw(law, inputs, unk, outU);
-        out.innerHTML = stepsHTML(r.steps) + `<div class="result"><span>${law.vars[unk].sym} =</span><b>${f(r.value)} ${esc(r.unit)}</b></div>`;
+        out.innerHTML = SQ.Generators.bookSolution(r.steps) + `<div class="result"><span>${law.vars[unk].sym} =</span><b>${f(r.value)} ${esc(r.unit)}</b></div>`;
         if (opts.chart) container.querySelector('#chart').innerHTML = opts.chart(lawSel.value, inputs, unk, r) || '';
       } catch (e) { out.innerHTML = `<div class="alert error">${I('x')}<div>${esc(e.message)}</div></div>`; }
     };
@@ -217,9 +220,10 @@
     { label: 'R a CNPT (1 mol, 22.4 L, 273 K, 1 atm)', law: 'ideal', unk: 'T', data: { P: [1, 'atm'], V: [22.4, 'L'], n: [1] } }
   ];
   A.registerView('gases', (el, params) => {
-    const initial = params[0] === 'mol' ? 'mol' : 'conv';
+    const initial = params[0] === 'mol' ? 'mol' : 'aprende';
     A.pageHead(el, 'gases', 'Estado gaseoso', 'Conversiones, mol, leyes de los gases con procedimiento completo y un simulador de partículas.', { unit: 'Unidad 2' });
-    A.tabs(el, [
+    const tb = A.tabs(el, [
+      { id: 'aprende', label: 'Aprende', icon: 'bulb', render: b => SQ.LessonUI.panel(b, 'gases', { onPractice: t => tb.select('pr') }) },
       { id: 'conv', label: 'Conversiones', icon: 'thermo', render: body => {
         body.innerHTML = `<div class="grid2"><div class="card"><div class="card-head"><span class="ch-ic">${I('thermo', 18)}</span><h3>Temperatura</h3></div><div class="row wrap"><input class="input lg" id="tv" value="-130" inputmode="decimal" style="max-width:160px"><div class="seg" id="tu">${['°C', 'K', '°F', 'R'].map((u, i) => `<button data-u="${u}" class="${i ? '' : 'active'}">${u}</button>`).join('')}</div></div><label class="check-row"><input type="checkbox" id="ex" ${A.settings.exactTemp ? 'checked' : ''}> Usar 273.15 y 459.67 (exacto)</label><div id="tout"></div></div>
           <div class="card"><div class="card-head"><span class="ch-ic">${I('scale', 18)}</span><h3>Unidades</h3></div><div class="seg" id="k" style="margin-bottom:10px"><button data-k="P" class="active">${I('gauge', 15)} Presión</button><button data-k="V">${I('box', 15)} Volumen</button><button data-k="m">${I('scale', 15)} Masa</button></div><div class="row wrap"><input class="input" id="uv" value="1" inputmode="decimal" style="max-width:120px"><select class="select" id="uf"></select><span>${I('arrowRight')}</span><select class="select" id="ut"></select></div><div id="uout"></div><div id="utab" style="overflow-x:auto"></div></div></div>` + A.card('Tabla general de unidades', 'grid', unitTable(), 'qué representa cada unidad y su equivalencia');
@@ -281,7 +285,8 @@
   }
   A.registerView('disoluciones', el => {
     A.pageHead(el, 'disoluciones', 'Disoluciones', 'Concentraciones físicas y químicas, dilución y titulación con procedimiento paso a paso y vaso ilustrado.', { unit: 'Unidad 3' });
-    A.tabs(el, [
+    const tb = A.tabs(el, [
+      { id: 'aprende', label: 'Aprende', icon: 'bulb', render: b => SQ.LessonUI.panel(b, 'disoluciones', { onPractice: t => tb.select('pr') }) },
       { id: 'calc', label: 'Calculadoras', icon: 'calc', render: body => lawSolver(body, SQ.Solutions.LAWS, { presets: SOL_PRESETS, helper: true }) },
       { id: 'peq', label: 'Peso equivalente', icon: 'scale', render: body => {
         body.innerHTML = `<div class="card"><div class="card-head"><span class="ch-ic">${I('scale', 18)}</span><h3>Peso equivalente (Peq)</h3></div><div class="row wrap"><input class="input lg" id="pf" value="H2SO4" style="max-width:180px"><div class="seg" id="pt"><button data-t="auto" class="active">Detectar</button><button data-t="acido">Ácido</button><button data-t="base">Base</button><button data-t="sal">Sal</button></div><input class="input sm" id="pe" placeholder="eq/mol manual" style="max-width:140px"><button class="btn primary" id="go">${I('calc')} Calcular</button></div><div class="quick">${['HCl', 'H2SO4', 'H3PO4', 'NaOH', 'Mg(OH)2', 'Al(OH)3', 'NaCl', 'CaCO3', 'Al2(SO4)3', 'NH4Cl'].map(x => `<button class="chip-btn" data-f="${x}">${fh(x)}</button>`).join('')}</div><div id="out"></div></div>`;

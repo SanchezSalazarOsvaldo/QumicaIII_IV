@@ -193,7 +193,8 @@
   // ------------------------------------------------------------------ NOMENCLATURA
   A.registerView('nomenclatura', (el) => {
     A.pageHead(el, 'nomenclatura', 'Nomenclatura orgánica', 'Convierte nombres en estructuras y estructuras en nombres, con la explicación de cada regla.', { unit: 'Repaso · Química II' });
-    A.tabs(el, [
+    const tb = A.tabs(el, [
+      { id: 'aprende', label: 'Aprende', icon: 'bulb', render: b => SQ.LessonUI.panel(b, 'nomenclatura', { onPractice: t => tb.select('practica') }) },
       { id: 'n2e', label: 'Nombre → estructura', icon: 'tag', render: body => {
         body.innerHTML = `<div class="grid2"><div class="card"><div class="card-head"><span class="ch-ic">${I('keyboard', 18)}</span><h3>Escribe un nombre</h3></div>
           <div class="row"><div class="input-wrap" style="flex:1"><input class="input lg" id="nm" value="3-etil-2,4-dimetilpentanal"><span class="state"></span></div><button class="btn primary lg" id="go">${I('wand')} Dibujar</button></div>
@@ -241,7 +242,8 @@
   // ------------------------------------------------------------------ ISOMERÍA
   A.registerView('isomeria', (el, params) => {
     A.pageHead(el, 'isomeria', 'Isomería', 'Mismos átomos, distinta estructura: genera y compara isómeros estructurales.', { unit: 'Repaso · Química II' });
-    A.tabs(el, [
+    const tb = A.tabs(el, [
+      { id: 'aprende', label: 'Aprende', icon: 'bulb', render: b => SQ.LessonUI.panel(b, 'isomeria', { onPractice: t => tb.select('practica') }) },
       { id: 'gen', label: 'Generador de isómeros', icon: 'sparkles', render: body => {
         body.innerHTML = `<div class="card"><div class="row"><div class="input-wrap" style="flex:1"><input class="input lg" id="f" value="${esc(params[0] || 'C5H12O')}" placeholder="Fórmula molecular, ej. C6H14"></div><button class="btn primary lg" id="go">${I('sparkles')} Generar</button></div>
           <div class="quick">${['C4H10', 'C5H12', 'C6H14', 'C4H8', 'C5H10', 'C4H10O', 'C3H6O', 'C4H8O2', 'C3H9N', 'C4H9Br'].map(f => `<button class="chip-btn" data-f="${f}">${fh(f)}</button>`).join('')}</div></div><div id="res"></div>`;

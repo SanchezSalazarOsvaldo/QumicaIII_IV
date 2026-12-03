@@ -41,17 +41,46 @@
       return { score: ok ? 1 : 0, correct: ok, feedback: ok ? '¡Correcto!' : (close ? `Casi: revisa el redondeo o las unidades. Respuesta: ${fmt(expected)}${opts.unit ? ' ' + opts.unit : ''}` : `Incorrecto. Respuesta: ${fmt(expected)}${opts.unit ? ' ' + opts.unit : ''}`) };
     };
   }
+  /** Divide "o-clorofenol + p-clorofenol", "A y B", "A, B" o "A / B" en nombres sueltos
+   *  (sin romper localizadores como "1,2-dimetilbenceno"). */
+  function splitNames(ans) {
+    return String(ans || '')
+      .replace(/,(?!\d)/g, ' + ').replace(/\s*;\s*/g, ' + ').replace(/\s+\/\s+/g, ' + ')
+      .split(/\s*\+\s*|\s+(?:y|e|o|u)\s+/i).map(s => s.trim()).filter(Boolean);
+  }
   function nameCheck(targets) {
     const list = Array.isArray(targets) ? targets : [targets];
-    return ans => {
-      if (!String(ans || '').trim()) return { score: 0, correct: false, feedback: 'Escribe un nombre.' };
+    const one = (ans) => {
       let best = null;
-      for (const t of list) {
+      list.forEach((t, i) => {
         const r = SQ.Parser.check(ans, t);
         const score = r.status === 'correcto' || r.status === 'correcto-nota' ? 1 : r.status === 'misma-estructura' ? 0.5 : 0;
-        if (!best || score > best.score) best = { score, r };
+        if (!best || score > best.score) best = { score, r, i };
+      });
+      return best;
+    };
+    return ans => {
+      if (!String(ans || '').trim()) return { score: 0, correct: false, feedback: 'Escribe un nombre.' };
+      const parts = splitNames(ans);
+      if (parts.length <= 1) {
+        const best = one(ans);
+        let fb = best.r.message + (best.score < 1 && best.r.expected ? ` Nombre esperado: ${best.r.expected}.` : '');
+        if (best.score === 1 && list.length > 1) fb += ` Los productos principales son: ${list.map(t => SQ.Namer.name(t).name).join(' + ')}.`;
+        return { score: best.score, correct: best.score === 1, feedback: fb };
       }
-      return { score: best.score, correct: best.score === 1, feedback: best.r.message + (best.score < 1 && best.r.expected ? ` Nombre esperado: ${best.r.expected}.` : '') };
+      // varios nombres: cada uno debe ser un producto principal distinto
+      const res = parts.map(p => Object.assign({ p }, one(p)));
+      const hit = new Set(res.filter(r => r.score === 1).map(r => r.i));
+      const bad = res.filter(r => r.score < 1);
+      const names = list.map(t => SQ.Namer.name(t).name);
+      if (!bad.length && hit.size === res.length) {
+        const all = hit.size === list.length;
+        return { score: 1, correct: true, feedback: all ? `¡Correcto! Escribiste todos los productos principales: ${names.join(' + ')}.` : `¡Correcto! Todos los nombres que escribiste son productos principales (${names.join(' + ')}).` };
+      }
+      if (!bad.length) return { score: 0.5, correct: false, feedback: `Repetiste el mismo producto con dos nombres. Los productos principales son: ${names.join(' + ')}.` };
+      const good = res.length - bad.length;
+      const why = bad.map(r => `"${r.p}": ${r.r.message}`).join(' ');
+      return { score: good ? 0.5 : 0, correct: false, feedback: `${good ? `Acertaste ${good} de ${res.length}. ` : ''}${why} Productos principales: ${names.join(' + ')}.` };
     };
   }
   function drawCheck(target) {
@@ -326,12 +355,12 @@
     const reacNames = ex.res.reactants.map(r => r.text ? fh(r.text) : esc(SQ.Namer.name(r.mol).name)).join(' + ');
     const optParts = Object.entries(ex.opts).filter(([k]) => k !== 'X').map(([k, v]) => k === 'eq' ? `${v} mol de reactivo` : k === 'modo' ? `hidrogenación ${v}` : k === 'etapa' ? `hasta ${v === 'aldehido' ? 'aldehído' : v}` : v);
     const optTxt = optParts.length ? ` (${optParts.join(', ')})` : '';
-    return { kind: 'producto', title: ex.cat.name, prompt: `Completa la reacción: <b>${reacNames}</b>${optTxt}. Escribe el nombre del producto orgánico ${prods.length > 1 ? '(cualquiera de los principales)' : 'principal'}.`, reaction: Object.assign({}, ex.res, { hideProducts: true }), answerType: 'name', check: nameCheck(prods.map(p => p.mol)), solution: `${esc(ex.res.rule || '')}<br>` + prods.map(p => '<b>' + esc(SQ.Namer.name(p.mol).name) + '</b>').join(' o ') + '<br>' + ex.res.explanation.map(esc).join('<br>'), solutionReaction: ex.res, answer: SQ.Namer.name(prods[0].mol).name };
+    return { kind: 'producto', title: ex.cat.name, prompt: `Completa la reacción: <b>${reacNames}</b>${optTxt}. Escribe el nombre del producto orgánico ${prods.length > 1 ? 'principal. Hay dos (orto y para): puedes escribir uno o ambos separados por «+»' : 'principal'}.`, reaction: Object.assign({}, ex.res, { hideProducts: true }), answerType: 'name', check: nameCheck(prods.map(p => p.mol)), solution: `${esc(ex.res.rule || '')}<br>` + prods.map(p => '<b>' + esc(SQ.Namer.name(p.mol).name) + '</b>').join(' o ') + '<br>' + ex.res.explanation.map(esc).join('<br>'), solutionReaction: ex.res, answer: SQ.Namer.name(prods[0].mol).name };
   }
 
   GEN.hidrocarburos = [
     { id: 'producto', label: 'Predice el producto', fn: () => productNameExercise(['dumas', 'deshidratacion', 'hidrogenacion', 'halogenacion_adicion', 'hidrohalogenacion', 'hidratacion', 'deshidrohalogenacion'], 'hidrocarburos') },
-    { id: 'dibuja', label: 'Dibuja el producto', fn: () => { const e = productNameExercise(['hidrohalogenacion', 'hidratacion', 'deshidratacion', 'hidrogenacion'], 'hidrocarburos'); const target = mainProduct(e.solutionReaction)[0].mol; return Object.assign(e, { kind: 'dibuja', answerType: 'draw', prompt: e.prompt.replace('Escribe el nombre del', 'Dibuja el').replace('(cualquiera de los principales)', 'principal'), check: drawCheck(target), target }); } },
+    { id: 'dibuja', label: 'Dibuja el producto', fn: () => { const e = productNameExercise(['hidrohalogenacion', 'hidratacion', 'deshidratacion', 'hidrogenacion'], 'hidrocarburos'); const target = mainProduct(e.solutionReaction)[0].mol; return Object.assign(e, { kind: 'dibuja', answerType: 'draw', prompt: e.prompt.replace('Escribe el nombre del', 'Dibuja el').replace(/principal\. Hay dos.*$/, 'principal.'), check: drawCheck(target), target }); } },
     { id: 'combustion', label: 'Balancea la combustión', fn: () => {
       const ex = reactionExample('combustion'); const r = ex.res;
       const fuel = r.reactants[0], o2 = r.reactants[1];
@@ -464,8 +493,19 @@
     const law = (SQ.Gases.LAWS[lawId] || SQ.Solutions.LAWS[lawId]);
     const res = SQ.Gases.solveLaw(law, inputs, unknown, outUnit, extra.solveExtra || {});
     const visual = Object.assign({ type: SQ.Gases.LAWS[lawId] ? 'gas' : 'solution', lawId, inputs, unknown, unit: outUnit }, extra.visual || {});
-    return Object.assign({ visual, kind: lawId, title: title || law.name, prompt: ctxText, answerType: 'number', unit: outUnit || res.unit, check: numericCheck(res.value, { tol: extra.tol || 0.02, unit: outUnit || res.unit }), solution: `<div class="steps-box">${res.steps.map((s, i) => `<div class="step"><span class="sn">${i + 1}</span><span class="st">${s.title}</span>${s.lines.map(esc).join('<br>')}</div>`).join('')}</div>`, answer: res.value }, extra.more || {});
+    return Object.assign({ visual, kind: lawId, title: title || law.name, prompt: ctxText, answerType: 'number', unit: outUnit || res.unit, check: numericCheck(res.value, { tol: extra.tol || 0.02, unit: outUnit || res.unit }), solution: bookSolution(res.steps), answer: res.value }, extra.more || {});
   }
+  /** Solución con el formato del cuaderno: DATOS | FÓRMULA | SUSTITUCIÓN | RESULTADO.
+   *  steps: [{title, lines[]}] con títulos Datos, Conversión de unidades, Fórmula, Despeje, Sustitución, Resultado. */
+  function bookSolution(steps, opts = {}) {
+    const get = t => (steps.find(s => s.title === t) || { lines: [] }).lines;
+    const raw = opts.raw ? (x => x) : esc;
+    const col = (h, body) => `<div class="bk-col"><div class="bk-h">${h}</div><div class="bk-b">${body}</div></div>`;
+    const lines = (arr, cls) => arr.map(l => `<div class="${cls || ''}">${raw(l)}</div>`).join('');
+    const conv = get('Conversión de unidades');
+    return `<div class="book-sol">${col('Datos', lines(get('Datos')) + (conv.length ? `<div class="bk-conv"><small>Conversiones</small>${lines(conv)}</div>` : ''))}${col('Fórmula', lines(get('Fórmula'), 'bk-f') + lines(get('Despeje')))}${col('Sustitución', lines(get('Sustitución')))}${col('Resultado', lines(get('Resultado'), 'bk-r'))}</div>`;
+  }
+
   GEN.gases = [
     { id: 'temperatura', label: 'Conversión de temperatura', fn: () => {
       const scales = ['°C', 'K', '°F', 'R'];
@@ -580,6 +620,6 @@
     }, 10);
   }
 
-  SQ.Generators = { TOPICS, GEN, generate, randomMolecule, randomBenzene, reactionExample, parseNumber, numericCheck, nameCheck, drawCheck, FAMILIES, FAMILY_LABEL };
+  SQ.Generators = { TOPICS, GEN, generate, randomMolecule, randomBenzene, reactionExample, parseNumber, numericCheck, nameCheck, splitNames, bookSolution, drawCheck, FAMILIES, FAMILY_LABEL };
   if (typeof module !== 'undefined' && module.exports) module.exports = SQ;
 })(typeof window !== 'undefined' ? window : globalThis);

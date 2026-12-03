@@ -87,7 +87,8 @@
 
   A.registerView('reacciones', (el) => {
     A.pageHead(el, 'reacciones', 'Simulador de reacciones', 'Elige una reacción, escribe los reactivos y obtén los productos reales con su explicación (Markovnikov, Zaitsev, oxidación…).', { unit: 'Unidad 1' });
-    A.tabs(el, [
+    const tb = A.tabs(el, [
+      { id: 'aprende', label: 'Aprende', icon: 'bulb', render: b => SQ.LessonUI.panel(b, ['hidrocarburos', 'oxigenados'], { onPractice: t => tb.select(t === 'oxigenados' ? 'p2' : 'p1') }) },
       { id: 'sim', label: 'Simulador', icon: 'play', render: b => reactionPanel(b, ['Hidrocarburos', 'Oxigenados', 'Benceno']) },
       { id: 'teo1', label: 'Guía: hidrocarburos', icon: 'book', render: b => { b.innerHTML = SQ.Views.notesHTML('hidrocarburos', 'first'); } },
       { id: 'teo2', label: 'Guía: oxigenados', icon: 'book', render: b => { b.innerHTML = SQ.Views.notesHTML('oxigenados', 'first'); } },
@@ -112,7 +113,8 @@
 
   A.registerView('mecanismos', el => {
     A.pageHead(el, 'mecanismos', 'Tipos de reacción y mecanismos', 'Visualiza cómo se rompen los enlaces, cómo se polarizan y qué reactivos atacan.', { unit: 'Unidad 1' });
-    A.tabs(el, [
+    const tb = A.tabs(el, [
+      { id: 'aprende', label: 'Aprende', icon: 'bulb', render: b => SQ.LessonUI.panel(b, 'mecanismos', { onPractice: t => tb.select('pr') }) },
       { id: 'rup', label: 'Ruptura de enlaces', icon: 'split', render: body => {
         body.innerHTML = `<div class="card"><div class="row wrap"><div class="seg" id="b">${BONDS.map((b, i) => `<button data-i="${i}" class="${i ? '' : 'active'}">${b.lbl}</button>`).join('')}</div></div><div class="row wrap"><div class="seg" id="t"><button data-t="homo" class="active">${I('split', 15)} Homolítica</button><button data-t="hetero">${I('magnet', 15)} Heterolítica</button></div><button class="btn primary" id="go">${I('play')} Romper enlace</button></div><div id="stage" class="ex-visual"></div><div id="exp"></div></div>`;
         let bi = 0;
@@ -175,7 +177,8 @@
   }
   A.registerView('benceno', el => {
     A.pageHead(el, 'benceno', 'Benceno', 'Arma derivados del benceno, nómbralos, estudia la resonancia y predice los efectos directores.', { unit: 'Unidad 1' });
-    A.tabs(el, [
+    const tb = A.tabs(el, [
+      { id: 'aprende', label: 'Aprende', icon: 'bulb', render: b => SQ.LessonUI.panel(b, 'benceno', { onPractice: t => tb.select('pr') }) },
       { id: 'arma', label: 'Arma un derivado', icon: 'benzene', render: body => {
         const state = ['', '', '', '', '', ''];
         body.innerHTML = `<div class="grid2"><div class="card"><div class="card-head"><span class="ch-ic">${I('benzene', 18)}</span><h3>Toca una posición numerada</h3></div><div class="benz-stage"></div><div class="row wrap" id="quick"></div></div><div class="card" id="binfo"></div></div><div id="brx"></div>`;

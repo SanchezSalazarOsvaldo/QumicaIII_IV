@@ -76,9 +76,9 @@
     'acido formico': 'OC=O', 'acido acetico': 'CC(O)=O', 'acido propionico': 'CCC(O)=O', 'acido butirico': 'CCCC(O)=O', 'acido valerico': 'CCCCC(O)=O', 'acido caproico': 'CCCCCC(O)=O', 'acido caprilico': 'CCCCCCCC(O)=O', 'acido caprico': 'CCCCCCCCCC(O)=O',
     'acido laurico': 'CCCCCCCCCCCC(O)=O', 'acido miristico': 'CCCCCCCCCCCCCC(O)=O', 'acido palmitico': 'CCCCCCCCCCCCCCCC(O)=O', 'acido estearico': 'CCCCCCCCCCCCCCCCCC(O)=O', 'acido oxalico': 'OC(=O)C(O)=O', 'acido malonico': 'OC(=O)CC(O)=O',
     'acido acrilico': 'C=CC(O)=O', 'acido metacrilico': 'CC(=C)C(O)=O', 'acido benzoico': 'OC(=O)c1ccccc1', 'acido bencensulfonico': 'OS(=O)(=O)c1ccccc1', 'acido salicilico': 'OC(=O)c1ccccc1O',
-    'benceno': 'c1ccccc1', 'tolueno': 'Cc1ccccc1', 'fenol': 'Oc1ccccc1', 'anilina': 'Nc1ccccc1', 'estireno': 'C=Cc1ccccc1', 'cumeno': 'CC(C)c1ccccc1', 'benzaldehido': 'O=Cc1ccccc1', 'benzamida': 'NC(=O)c1ccccc1',
+    'benceno': 'c1ccccc1', 'tolueno': 'Cc1ccccc1', 'fenol': 'Oc1ccccc1', 'anilina': 'Nc1ccccc1', 'estireno': 'C=Cc1ccccc1', 'cumeno': 'CC(C)c1ccccc1', 'benzaldehido': 'O=Cc1ccccc1', 'benzamida': 'NC(=O)c1ccccc1', 'benzonitrilo': 'N#Cc1ccccc1', 'fenilmetanol': 'OCc1ccccc1',
     'o-xileno': 'Cc1ccccc1C', 'm-xileno': 'Cc1cccc(C)c1', 'p-xileno': 'Cc1ccc(C)cc1', 'catecol': 'Oc1ccccc1O', 'resorcinol': 'Oc1cccc(O)c1', 'hidroquinona': 'Oc1ccc(O)cc1', 'tnt': 'Cc1c(cc(cc1[N+](=O)[O-])[N+](=O)[O-])[N+](=O)[O-]',
-    'acetofenona': 'CC(=O)c1ccccc1', 'o-cresol': 'Cc1ccccc1O', 'm-cresol': 'Cc1cccc(O)c1', 'p-cresol': 'Cc1ccc(O)cc1', 'alcohol bencilico': 'OCc1ccccc1', 'tripalmitina': 'CCCCCCCCCCCCCCCC(=O)OCC(OC(=O)CCCCCCCCCCCCCCC)COC(=O)CCCCCCCCCCCCCCC', 'triestearina': 'CCCCCCCCCCCCCCCCCC(=O)OCC(OC(=O)CCCCCCCCCCCCCCCCC)COC(=O)CCCCCCCCCCCCCCCCC',
+    'acetofenona': 'CC(=O)c1ccccc1', 'o-toluidina': 'Cc1ccccc1N', 'm-toluidina': 'Cc1cccc(N)c1', 'p-toluidina': 'Cc1ccc(N)cc1', 'o-cresol': 'Cc1ccccc1O', 'm-cresol': 'Cc1cccc(O)c1', 'p-cresol': 'Cc1ccc(O)cc1', 'alcohol bencilico': 'OCc1ccccc1', 'tripalmitina': 'CCCCCCCCCCCCCCCC(=O)OCC(OC(=O)CCCCCCCCCCCCCCC)COC(=O)CCCCCCCCCCCCCCC', 'triestearina': 'CCCCCCCCCCCCCCCCCC(=O)OCC(OC(=O)CCCCCCCCCCCCCCCCC)COC(=O)CCCCCCCCCCCCCCCCC',
     'metacrilato de metilo': 'CC(=C)C(=O)OC', 'acrilato de metilo': 'C=CC(=O)OC', 'acetato de vinilo': 'CC(=O)OC=C', 'nitrobenceno': '[O-][N+](=O)c1ccccc1', 'urea': 'NC(N)=O'
   };
   const COMMON_ANION = { formiato: 1, acetato: 2, propionato: 3, butirato: 4, valerato: 5, palmitato: 16, estearato: 18, benzoato: 'b' };
@@ -318,7 +318,7 @@
   // ------------------------------------------------------------------ análisis sustitutivo
   const BENZ_PARENTS = {
     benceno: { smi: 'c1ccccc1', has1: false }, tolueno: { smi: 'Cc1ccccc1', has1: true }, fenol: { smi: 'Oc1ccccc1', has1: true }, anilina: { smi: 'Nc1ccccc1', has1: true },
-    estireno: { smi: 'C=Cc1ccccc1', has1: true }, cumeno: { smi: 'CC(C)c1ccccc1', has1: true }, benzaldehido: { smi: 'O=Cc1ccccc1', has1: true }, benzamida: { smi: 'NC(=O)c1ccccc1', has1: true },
+    estireno: { smi: 'C=Cc1ccccc1', has1: true }, cumeno: { smi: 'CC(C)c1ccccc1', has1: true }, benzaldehido: { smi: 'O=Cc1ccccc1', has1: true }, benzamida: { smi: 'NC(=O)c1ccccc1', has1: true }, benzonitrilo: { smi: 'N#Cc1ccccc1', has1: true },
     benzoico: { smi: 'OC(=O)c1ccccc1', has1: true, acid: true }, bencensulfonico: { smi: 'OS(=O)(=O)c1ccccc1', has1: true, acid: true }, benzoato: { smi: 'OC(=O)c1ccccc1', has1: true, anion: true },
     nitrobenceno: { smi: '[O-][N+](=O)c1ccccc1', has1: true }, xileno: { smi: 'Cc1ccccc1', has1: true, xyl: true }
   };

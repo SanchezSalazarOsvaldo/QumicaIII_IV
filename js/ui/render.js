@@ -230,11 +230,29 @@
     };
     const plus = '<div class="plus">+</div>';
     const arrow = `<div class="arrow"><span class="above">${SQ.Formula.htmlize(esc(res.conditions && res.conditions.above || ''))}</span><span class="line"></span><span class="below">${SQ.Formula.htmlize(esc(res.conditions && res.conditions.below || ''))}</span></div>`;
-    let html = `<div class="equation">${res.reactants.map(s => sp(s, false)).join(plus)}${arrow}${res.products.map(s => sp(s, true)).join(plus)}</div>`;
+    let html = (opts.strip === false ? '' : condStrip(res)) + `<div class="equation">${res.reactants.map(s => sp(s, false)).join(plus)}${arrow}${res.products.map(s => sp(s, true)).join(plus)}</div>`;
     if (opts.hideProducts) return html;
     if (res.intermediate && res.intermediate.length) html += `<div class="sub-eq"><b>Intermedio:</b> ${res.intermediate.map(s => sp(s)).join('')}</div>`;
     if (res.minor && res.minor.length) html += `<div class="sub-eq"><b>Productos minoritarios:</b> ${res.minor.map(s => sp(s)).join('')}</div>`;
     return html;
+  }
+
+  /** Franja que dice directamente con qué reacciona y bajo qué condiciones (lo que va sobre/bajo la flecha). */
+  function condStrip(res) {
+    if (!res || !res.ok) return '';
+    const h = t => SQ.Formula.htmlize(esc(t));
+    const reag = [];
+    res.reactants.forEach((s, i) => {
+      if (s.text) reag.push((s.coef && s.coef !== 1 ? s.coef + ' ' : '') + s.text);
+      else if (i > 0 && s.mol) { const n = SQ.Namer.name(s.mol); if (n.ok) reag.push(n.name); }
+    });
+    const c = res.conditions || {};
+    const chips = [];
+    if (res.type) chips.push(`<span class="cchip type"><small>Tipo</small><span>${esc(res.type)}</span></span>`);
+    if (reag.length) chips.push(`<span class="cchip reag"><small>Reacciona con</small><span>${reag.map(h).join(' + ')}</span></span>`);
+    if (c.above) chips.push(`<span class="cchip cat"><small>Sobre la flecha</small><span>${h(c.above)}</span></span>`);
+    if (c.below) chips.push(`<span class="cchip cond"><small>Bajo la flecha</small><span>${h(c.below)}</span></span>`);
+    return chips.length ? `<div class="cond-strip">${chips.join('')}</div>` : '';
   }
 
   /** Descarga un SVG o PNG de una molécula. */
@@ -256,5 +274,5 @@
   }
   function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 
-  SQ.Render = { svg, inner, reaction, download, saveBlob, color, esc };
+  SQ.Render = { svg, inner, reaction, condStrip, download, saveBlob, color, esc };
 })(typeof window !== 'undefined' ? window : globalThis);
