@@ -405,8 +405,35 @@
       return Object.assign(choice(`En la ${rx[0]} del <b>${n}</b>, ¿en qué posición entra el nuevo grupo?`, ans, ['orto y para', 'meta', 'solo orto', 'en cualquier posición'].filter(x => x !== ans), d === 'op' ? 'Es un director de 1er orden (orto-para).' : 'Es un director de 2º orden (meta): desactiva el anillo.'), { kind: 'director', title: 'Directores', mols: [{ mol: SQ.Smiles.parse(s) }] });
     } },
     { id: 'reaccion', label: 'Producto de sustitución', fn: () => productNameExercise(['benceno_nitracion', 'benceno_halogenacion'], 'benceno') },
+    { id: 'prioridad', label: 'Varios sustituyentes: ¿quién dirige?', fn: () => {
+      const L = [['4-metilfenol', 'benceno_nitracion', '–OH', 'nitración'], ['4-nitrotolueno', 'benceno_halogenacion', '–CH₃', 'bromación'], ['ácido 4-metilbenzoico', 'benceno_nitracion', '–CH₃', 'nitración'], ['4-bromoanilina', 'benceno_halogenacion', '–NH₂', 'bromación'], ['4-metoxitolueno', 'benceno_nitracion', '–OCH₃', 'nitración'], ['4-nitrofenol', 'benceno_halogenacion', '–OH', 'bromación'], ['4-cloroanilina', 'benceno_nitracion', '–NH₂', 'nitración']];
+      const [n, rx, g, rn] = pick(L);
+      const r = runRx(rx, [n], { X: 'Br' });
+      const prod = r.products.find(x => x.mol);
+      const ans = SQ.Namer.name(prod.mol).name;
+      const groups = ['–OH', '–NH₂', '–CH₃', '–OCH₃', '–NO₂', '–COOH', '–Br', '–Cl'].filter(x => x !== g);
+      const ex = choice(`En la <b>${rn}</b> del <b>${esc(n)}</b>, ¿qué grupo decide dónde entra el nuevo sustituyente?`, g, shuffle(groups).slice(0, 3), '', { solutionExtra: `Cuando hay varios grupos, manda el <b>activante más fuerte</b>: –NH₂, –OH &gt; –OR &gt; –R &gt; halógenos &gt; directores meta. Aquí dirige <b>${g}</b>, y el producto principal es <b>${esc(ans)}</b>.` });
+      return Object.assign(ex, { kind: 'prioridad', title: 'Prioridad de directores', mols: [{ mol: SQ.Parser.parse(n).mol, caption: n }], solutionReaction: r });
+    } },
+    { id: 'orden', label: 'Orden de síntesis', fn: () => {
+      const R = { nitracion: ['nitración (HNO₃ / H₂SO₄)', 'benceno_nitracion', {}], bromacion: ['bromación (Br₂ / FeBr₃)', 'benceno_halogenacion', { X: 'Br' }], cloracion: ['cloración (Cl₂ / FeCl₃)', 'benceno_halogenacion', { X: 'Cl' }], sulfonacion: ['sulfonación (H₂SO₄ / SO₃)', 'benceno_sulfonacion', {}], alquilacion: ['alquilación (CH₃Cl / AlCl₃)', 'benceno_friedel', {}] };
+      const pairs = [['nitracion', 'bromacion'], ['nitracion', 'cloracion'], ['sulfonacion', 'bromacion'], ['alquilacion', 'nitracion'], ['nitracion', 'alquilacion'].reverse(), ['bromacion', 'nitracion'], ['cloracion', 'nitracion'], ['bromacion', 'sulfonacion']].filter(p => !(p[0] === 'nitracion' && p[1] === 'alquilacion'));
+      const [a, b] = pick(pairs);
+      const step = (mol, k) => { const d = R[k]; const extra = d[1] === 'benceno_friedel' ? [SQ.Parser.parse('clorometano').mol] : []; const r = SQ.Reactions.CATALOG.find(x => x.id === d[1]).fn([mol].concat(extra), d[2]); return { r, mol: r.products.find(x => x.mol).mol }; };
+      const ben = SQ.Parser.parse('benceno').mol;
+      const s1 = step(ben, a), s2 = step(s1.mol, b);
+      const target = SQ.Namer.name(s2.mol).name;
+      const t1 = step(ben, b), t2 = step(t1.mol, a);
+      if (SQ.Namer.name(t2.mol).name === target) throw new Error('mismo producto');
+      const ans = `1° ${R[a][0]}, 2° ${R[b][0]}`;
+      const wrong = [`1° ${R[b][0]}, 2° ${R[a][0]}`, 'Las dos al mismo tiempo', 'El orden no importa'];
+      const ex = choice(`Quieres obtener <b>${esc(target)}</b> a partir de benceno. ¿En qué orden debes hacer las reacciones?`, ans, wrong, '', { solutionExtra: `El primer grupo que entra decide la posición del segundo. Con <b>${R[a][0]}</b> primero, el segundo grupo entra en la posición que ese grupo dirige y se obtiene <b>${esc(target)}</b>. En el orden contrario se obtendría <b>${esc(SQ.Namer.name(t2.mol).name)}</b>.` });
+      return Object.assign(ex, { kind: 'orden', title: 'Orden de síntesis', mols: [{ mol: s2.mol, caption: 'objetivo: ' + target }], solutionReaction: s2.r, visual: null });
+    } },
     { id: 'teoria', label: 'Teoría', fn: () => theoryQ('benceno') }
   ];
+
+  function runRx(id, names, opts) { return SQ.Reactions.CATALOG.find(x => x.id === id).fn(names.map(n => SQ.Parser.parse(n).mol), opts || {}); }
 
   GEN.isomeria = [
     { id: 'tipo', label: 'Tipo de isomería', fn: () => {

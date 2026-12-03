@@ -20,12 +20,12 @@
     A.pageHead(el, 'practica', 'Práctica por tema', 'Elige un tema (o un tipo de ejercicio). Moléculas, reactivos y valores se crean al momento: nunca verás dos ejercicios iguales.');
     const d = A.progress.days[new Date().toISOString().slice(0, 10)] || 0, g = A.settings.goal || 10;
     el.insertAdjacentHTML('beforeend', `<div class="practice-hud" style="--tc:${col('practica')}">
-        <div class="row" style="margin:0;gap:12px">${SQ.Visuals.ring(Math.min(1, d / g), 56, `${Math.min(d, g)}/${g}`, col('practica'), 6)}<div><b>Meta de hoy</b><div class="small muted">${d >= g ? '¡Meta cumplida! Sigue sumando XP.' : `Te faltan ${g - d} ejercicios`}</div></div></div>
+        <div class="row" style="margin:0;gap:12px">${SQ.Visuals.ring(Math.min(1, d / g), 52, `${Math.min(d, g)}/${g}`, 'var(--brand)', 5)}<div><b>Meta de hoy</b><div class="small muted">${d >= g ? '¡Meta cumplida! Sigue sumando XP.' : `Te faltan ${g - d} ejercicios`}</div></div></div>
         <div class="hud-stats" style="justify-content:center"><div class="hud-stat flame"><b>${A.streak()}</b><span>Días seguidos</span></div><div class="hud-stat xp"><b>${A.progress.xp || 0}</b><span>XP total</span></div><div class="hud-stat"><b>${A.levelInfo().lvl}</b><span>Nivel</span></div></div>
         <div class="field"><label>Meta diaria</label><div class="seg" id="goal">${[5, 10, 20, 30].map(x => `<button data-g="${x}" class="${x === g ? 'active' : ''}">${x}</button>`).join('')}</div></div></div>
       <div class="topic-grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${Object.entries(T()).map(([id, t]) => {
         const p = A.progress.topics[id]; const pc = p && p.attempts ? p.points / p.attempts : 0;
-        return `<div class="tcard" style="--tc:${col(id)};flex-direction:column;cursor:default"><div class="row" style="margin:0;gap:12px;align-items:flex-start">${SQ.Badge(id, 46)}<div class="tc-body"><span class="tc-unit">${esc(t.unit)}</span><b>${esc(t.name)}</b><p>${p ? p.attempts : 0} intentos · ${p ? p.correct : 0} correctos</p></div>${SQ.Visuals.ring(pc, 50, Math.round(pc * 100) + '%', col(id), 6)}</div>
+        return `<div class="tcard" style="--tc:${col(id)};flex-direction:column;cursor:default"><div class="row" style="margin:0;gap:12px;align-items:flex-start">${SQ.Badge(id, 46)}<div class="tc-body"><span class="tc-unit">${esc(t.unit)}</span><b>${esc(t.name)}</b><p>${p ? p.attempts : 0} intentos · ${p ? p.correct : 0} correctos</p></div>${SQ.Visuals.ring(pc, 46, Math.round(pc * 100) + '%', 'var(--brand)', 5)}</div>
           <div class="kind-picker" style="margin:4px 0 0">${SQ.Generators.GEN[id].map(gg => `<a class="chip-btn" href="#/practica/${id}/${gg.id}">${esc(gg.label)}</a>`).join('')}</div>
           <a class="btn tc" href="#/practica/${id}" style="margin-top:8px">${I('play', 16)} Practicar mezcla</a></div>`;
       }).join('')}</div>`);
@@ -64,7 +64,7 @@
     ['n', 'lv', 'tm', 'md'].forEach(id => el.querySelector('#' + id).onclick = e => { const b = e.target.closest('button'); if (!b) return; opts[id] = isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v; el.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('active', x === b)); mdh(); });
     mdh();
     el.querySelectorAll('.tcheck input').forEach(c => c.onchange = () => c.closest('.tcheck').classList.toggle('on', c.checked));
-    el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = PRESETS.find(x => x.id === b.dataset.p); runExam(el, { topics: p.topics, n: p.n, level: 'mixto', time: p.time, mode: 'sim', label: p.label, nodraw: false }); });
+    el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = PRESETS.find(x => x.id === b.dataset.p); runExam(el, { topics: p.topics, n: p.n, level: 'mixto', time: p.time, mode: 'sim', label: p.label, preset: p.id, nodraw: false }); });
     el.querySelector('#start').onclick = () => {
       const topics = [...el.querySelectorAll('.tcheck input:checked')].map(x => x.value);
       if (!topics.length) { A.toast(`${I('alert')} Elige al menos un tema`, 'error'); return; }
@@ -141,11 +141,12 @@
         clearInterval(timer);
         const secs = Math.round((Date.now() - t0) / 1000);
         let xp = 0;
-        qs.forEach(q => { if (!q.result) { try { q.result = !answered(q) ? { score: 0, correct: false, feedback: 'Sin respuesta.' } : q.ex.check(q.answer); } catch (e) { q.result = { score: 0, feedback: 'Respuesta no válida.' }; } } xp += A.record(q.ex.topic, q.ex.kindId, q.result.score); });
+        qs.forEach(q => { if (!q.result) { try { q.result = !answered(q) ? { score: 0, correct: false, feedback: 'Sin respuesta.' } : q.ex.check(q.answer); } catch (e) { q.result = { score: 0, feedback: 'Respuesta no válida.' }; } } xp += A.record(q.ex.topic, q.ex.kindId, q.result.score, 0, { skipCloud: true }); });
+        if (SQ.Cloud) SQ.Cloud.recordExam(cfg, qs, t0, Date.now());
         const pts = qs.reduce((s, q) => s + q.result.score, 0);
         const grade = qs.length ? pts / qs.length * 10 : 0;
         A.progress.exams.push({ date: Date.now(), label: cfg.label, topics: cfg.topics, total: qs.length, points: pts, grade, seconds: secs });
-        A.store.set('progress', A.progress);
+        A.saveProgress();
         const byTopic = {};
         qs.forEach(q => { const b = byTopic[q.ex.topic] || (byTopic[q.ex.topic] = { n: 0, p: 0 }); b.n++; b.p += q.result.score; });
         const gc = grade >= 8 ? 'var(--ok)' : grade >= 6 ? 'var(--warn)' : 'var(--bad)';

@@ -258,7 +258,7 @@
     const used = b.order === 3 ? Math.min(eqs, 2) : 1;
     return { ok: true, type: 'Adición electrofílica', rule: 'Regla de Markovnikov',
       reactants: [M(mol), Object.assign(T('H' + X), { coef: used })], products: prods, minor: side.tie ? [] : [mk(side.el)].map(x => Object.assign(x, { label: 'anti-Markovnikov (minoritario)' })),
-      conditions: { above: '', below: '' },
+      conditions: { above: 'sin catalizador', below: 'temp. ambiente' },
       explanation: ['El H⁺ (electrófilo) se une al carbono del doble/triple enlace que tiene MÁS hidrógenos.', `El ${X}⁻ (nucleófilo) se une al carbono que tiene MENOS hidrógenos: "el rico se hace más rico".`, b.order === 3 ? (used === 2 ? 'Con 2 mol de HX un alquino da un dihalogenuro geminal (ambos X en el mismo carbono).' : 'Con 1 mol de HX un alquino da un haluro de vinilo.') : ''].filter(Boolean) };
   }
 
@@ -467,6 +467,13 @@
       const nm = SQ.Namer.substituentName(m, lead.att, lead.ring, { groups: SQ.Namer.perceive(m) });
       directorTxt = `El grupo ${nm.name} es director ${DIRECTOR_INFO[lead.dir].label}: el nuevo grupo entra en posición ${lead.dir === 'meta' ? 'META' : 'ORTO y PARA'}.`;
     }
+    const posLabel = pm => {
+      try {
+        const nm = SQ.Namer.name(pm).name; const nums = new Set((nm.match(/\d+/g) || []).map(Number)); nums.delete(1);
+        if (nums.size === 1) return { 2: 'orto', 3: 'meta', 4: 'para' }[[...nums][0]] || 'isómero';
+      } catch (e) { /* sin nombre */ }
+      return 'isómero';
+    };
     const make = (i) => {
       const p = m.clone();
       const at = ring[i];
@@ -498,7 +505,7 @@
     let byp = info.by;
     if (kind === 'alquilacion') { const hal = SQ.Namer.perceive(prepMol(opts.rx)).find(g => g.type === 'halide'); byp = 'H' + prepMol(opts.rx).atom(hal.atoms[0]).el; }
     return { ok: true, type: info.type, rule: subs.length ? 'Efecto director de los sustituyentes' : 'Sustitución en benceno',
-      reactants: [M(mol), kind === 'alquilacion' ? M(opts.rx) : T(info.reag)], products: prods.map((x, i) => Object.assign(x, { label: prods.length > 1 ? 'isómero' : '' })).concat([T(byp)]),
+      reactants: [M(mol), kind === 'alquilacion' ? M(opts.rx) : T(info.reag)], products: prods.map((x, i) => Object.assign(x, { label: prods.length > 1 ? posLabel(x.mol) : '' })).concat([T(byp)]),
       conditions: { above: info.cond, below: kind === 'nitracion' ? '≈50 °C' : '' },
       explanation: ['El benceno no da adiciones como los alquenos (su nube π deslocalizada es muy estable): da SUSTITUCIONES, se cambia un H del anillo.', directorTxt,
         'Directores de 1er orden (orto-para): –OH, –NH₂, –OR, –R (alquilo), –X (halógenos). De 2º orden (meta): –NO₂, –SO₃H, –COOH, –CHO, –COR, –CN.'] };

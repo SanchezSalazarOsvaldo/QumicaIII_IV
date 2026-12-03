@@ -7,6 +7,51 @@
   const I = (n, z, o) => SQ.Icon(n, Object.assign({ size: z || 18 }, o || {}));
   const chev = `<span class="chev">${SQ.Icon('chevDown', { size: 16 })}</span>`;
 
+
+  // ------------------------------------------------------------------ tabla general de unidades
+  const UNIT_ROWS = [
+    ['Presión'],
+    ['atm', 'atmósfera', 'presión del aire al nivel del mar', '1 atm = 760 mmHg = 101 325 Pa = 1.013 bar = 14.7 psi'],
+    ['mmHg', 'milímetro de mercurio', 'presión que sostiene 1 mm de columna de mercurio', '760 mmHg = 1 atm'],
+    ['torr', 'torricelli', 'igual que 1 mmHg', '1 torr = 1 mmHg'],
+    ['Pa', 'pascal (SI)', '1 newton aplicado sobre 1 m²', '1 kPa = 1000 Pa · 101.325 kPa = 1 atm'],
+    ['bar', 'bar', 'casi una atmósfera', '1 bar = 100 000 Pa = 0.987 atm'],
+    ['psi', 'libra por pulgada cuadrada', 'unidad de las llantas y manómetros', '14.7 psi = 1 atm'],
+    ['Volumen'],
+    ['L', 'litro', 'un cubo de 10 cm por lado', '1 L = 1000 mL = 1 dm³'],
+    ['mL', 'mililitro', 'la milésima parte de un litro', '1 mL = 1 cm³'],
+    ['cm³', 'centímetro cúbico', 'un cubo de 1 cm por lado', '1 cm³ = 1 mL'],
+    ['m³', 'metro cúbico (SI)', 'un cubo de 1 m por lado', '1 m³ = 1000 L'],
+    ['Masa'],
+    ['g', 'gramo', 'masa de 1 mL de agua', '1 kg = 1000 g · 1 g = 1000 mg'],
+    ['kg', 'kilogramo (SI)', 'masa de 1 L de agua', '1 kg = 1000 g = 2.2 lb'],
+    ['lb', 'libra', 'unidad inglesa', '1 lb = 453.6 g'],
+    ['Temperatura'],
+    ['K', 'kelvin (SI)', 'escala absoluta: 0 K es el cero absoluto (no hay temperaturas negativas)', 'K = °C + 273'],
+    ['°C', 'grado Celsius', '0 °C funde el hielo y 100 °C hierve el agua (1 atm)', '°C = K − 273 · °C = (°F − 32) / 1.8'],
+    ['°F', 'grado Fahrenheit', 'escala usada en EE. UU.; el agua hierve a 212 °F', '°F = 1.8 °C + 32'],
+    ['R', 'grado Rankine', 'escala absoluta con grados del tamaño de los °F', 'R = °F + 460'],
+    ['Cantidad de sustancia'],
+    ['mol', 'mol', 'un "paquete" de 6.022 × 10²³ partículas', '1 mol = masa molar en gramos = 22.4 L de gas en CNPT'],
+    ['g/mol', 'masa molar (PM)', 'cuántos gramos pesa 1 mol de la sustancia', 'H₂O = 18 g/mol · CO₂ = 44 g/mol'],
+    ['CNPT', 'condiciones normales', 'referencia para comparar gases', '1 atm y 273 K (0 °C)'],
+    ['Constantes'],
+    ['R', 'constante de los gases', 'relaciona P, V, n y T en PV = nRT', '0.082 L·atm/(mol·K) = 62.4 L·mmHg/(mol·K) = 8.314 J/(mol·K)'],
+    ['N<sub>A</sub>', 'número de Avogadro', 'partículas en 1 mol', '6.022 × 10²³ partículas/mol'],
+    ['Concentración'],
+    ['% m/m', 'porcentaje masa/masa', 'gramos de soluto en 100 g de disolución', '% = (g soluto / g disolución) × 100'],
+    ['% m/v', 'porcentaje masa/volumen', 'gramos de soluto en 100 mL de disolución', '% = (g soluto / mL disolución) × 100'],
+    ['ppm', 'partes por millón', 'miligramos de soluto en 1 L (o 1 kg) de disolución', '1 ppm = 1 mg/L'],
+    ['M', 'molaridad', 'moles de soluto en 1 L de disolución', 'M = n / V(L)'],
+    ['m', 'molalidad', 'moles de soluto en 1 kg de disolvente', 'm = n / kg disolvente'],
+    ['N', 'normalidad', 'equivalentes de soluto en 1 L de disolución', 'N = eq / V(L) = M × (eq/mol)'],
+    ['X', 'fracción molar', 'parte de los moles totales que es de un componente', 'X = n componente / n total (sin unidades)']
+  ];
+  function unitTable() {
+    return `<div style="overflow-x:auto"><table class="tbl units-table"><tr><th>Unidad</th><th>Nombre</th><th>Qué representa</th><th>Equivalencia</th></tr>${UNIT_ROWS.map(r => r.length === 1 ? `<tr class="grp"><td colspan="4">${r[0]}</td></tr>` : `<tr><td>${r[0].includes("<") ? r[0] : SQ.Formula.htmlize(esc(r[0]))}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')}</table></div>`;
+  }
+  if (SQ.Notes && SQ.Notes.gases && !SQ.Notes.gases.some(n => /Tabla general/.test(n[0]))) SQ.Notes.gases.push(['Tabla general de unidades', unitTable()]);
+
   function stepsHTML(steps) { return steps.map((s, i) => `<div class="step"><span class="sn">${i + 1}</span><div><span class="st">${esc(s.title)}</span><div class="mono small">${s.lines.map(l => esc(l)).join('<br>')}</div></div></div>`).join(''); }
   const simpleSteps = lines => `<div class="steps-box">${lines.map((l, i) => `<div class="step"><span class="sn">${i + 1}</span><div class="mono small">${esc(l)}</div></div>`).join('')}</div>`;
 
@@ -125,6 +170,7 @@
     const resize = () => { const n = +N.value; while (parts.length < n) { const a = Math.random() * Math.PI * 2; parts.push({ x: 20 + Math.random() * (boxW() - 30), y: 20 + Math.random() * (H - 40), a }); } parts.length = n; };
     let hits = 0, hitHist = [];
     const step = () => {
+      if (!cv.isConnected) return;
       if (!container.isConnected) return;
       const w = boxW(); const sp = Math.sqrt(+T.value / 300) * 2.6;
       ctx.clearRect(0, 0, cv.width, H);
@@ -176,7 +222,7 @@
     A.tabs(el, [
       { id: 'conv', label: 'Conversiones', icon: 'thermo', render: body => {
         body.innerHTML = `<div class="grid2"><div class="card"><div class="card-head"><span class="ch-ic">${I('thermo', 18)}</span><h3>Temperatura</h3></div><div class="row wrap"><input class="input lg" id="tv" value="-130" inputmode="decimal" style="max-width:160px"><div class="seg" id="tu">${['°C', 'K', '°F', 'R'].map((u, i) => `<button data-u="${u}" class="${i ? '' : 'active'}">${u}</button>`).join('')}</div></div><label class="check-row"><input type="checkbox" id="ex" ${A.settings.exactTemp ? 'checked' : ''}> Usar 273.15 y 459.67 (exacto)</label><div id="tout"></div></div>
-          <div class="card"><div class="card-head"><span class="ch-ic">${I('scale', 18)}</span><h3>Unidades</h3></div><div class="seg" id="k" style="margin-bottom:10px"><button data-k="P" class="active">${I('gauge', 15)} Presión</button><button data-k="V">${I('box', 15)} Volumen</button><button data-k="m">${I('scale', 15)} Masa</button></div><div class="row wrap"><input class="input" id="uv" value="1" inputmode="decimal" style="max-width:120px"><select class="select" id="uf"></select><span>${I('arrowRight')}</span><select class="select" id="ut"></select></div><div id="uout"></div><div id="utab" style="overflow-x:auto"></div></div></div>`;
+          <div class="card"><div class="card-head"><span class="ch-ic">${I('scale', 18)}</span><h3>Unidades</h3></div><div class="seg" id="k" style="margin-bottom:10px"><button data-k="P" class="active">${I('gauge', 15)} Presión</button><button data-k="V">${I('box', 15)} Volumen</button><button data-k="m">${I('scale', 15)} Masa</button></div><div class="row wrap"><input class="input" id="uv" value="1" inputmode="decimal" style="max-width:120px"><select class="select" id="uf"></select><span>${I('arrowRight')}</span><select class="select" id="ut"></select></div><div id="uout"></div><div id="utab" style="overflow-x:auto"></div></div></div>` + A.card('Tabla general de unidades', 'grid', unitTable(), 'qué representa cada unidad y su equivalencia');
         let tu = '°C';
         body.querySelector('#tu').onclick = e => { const b = e.target.closest('button'); if (!b) return; tu = b.dataset.u; body.querySelectorAll('#tu button').forEach(x => x.classList.toggle('active', x === b)); tcalc(); };
         const tcalc = () => { const v = SQ.Generators.parseNumber(body.querySelector('#tv').value); if (!isFinite(v)) { body.querySelector('#tout').innerHTML = `<div class="alert warn sm">${I('alert')}<div>Escribe un número.</div></div>`; return; } const r = G.temperatureAll(v, tu); body.querySelector('#tout').innerHTML = `<div class="scene" style="margin:10px 0">${SQ.Visuals.scene({ type: 'thermo', value: v, from: tu, to: tu === 'K' ? '°C' : 'K' })}</div><div class="tgrid"><div><b>${f(r.C)}</b>°C</div><div><b>${f(r.K)}</b>K</div><div><b>${f(r.F)}</b>°F</div><div><b>${f(r.R)}</b>R</div></div>${r.warn ? `<div class="alert warn sm">${I('alert')}<div>${r.warn}</div></div>` : ''}${simpleSteps(r.steps)}`; };

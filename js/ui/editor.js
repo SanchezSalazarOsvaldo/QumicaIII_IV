@@ -118,7 +118,7 @@
       const compact = this.opts.compact;
       tb.innerHTML = `<div class="tgroup">${t('atom', 'pencil', 'Dibujar', 'Átomos y enlaces (D)')}${t('chain', 'chain', 'Cadena', 'Arrastra para varios carbonos (K)')}${t('select', 'move', 'Mover', 'Mover y seleccionar (M)')}${t('erase', 'eraser', 'Borrar', 'Borrar átomo o enlace (E)')}${compact ? '' : t('charge', 'charge', 'Carga', 'Cambiar carga 0/+/−')}</div>
         <div class="tgroup">${a('undo', 'undo', 'Deshacer', 'Ctrl+Z')}${a('redo', 'redo', 'Rehacer', 'Ctrl+Y')}</div>
-        <div class="tgroup">${a('layout', 'wand', 'Ordenar', 'Acomodar automáticamente')}${a('fit', 'fit', 'Centrar', 'Ajustar a la vista')}${compact ? '' : a('zin', 'zoomIn', 'Acercar', 'Rueda del ratón') + a('zout', 'zoomOut', 'Alejar', 'Rueda del ratón')}</div>
+        <div class="tgroup">${a('layout', 'wand', 'Ordenar', 'Acomodar automáticamente')}${a('fit', 'fit', 'Centrar', 'Ajustar a la vista')}</div>
         <div class="tgroup">${a('clear', 'trash', 'Limpiar', 'Borrar todo', 'danger')}</div>`;
       tb.addEventListener('click', e => {
         const b = e.target.closest('button'); if (!b) return;

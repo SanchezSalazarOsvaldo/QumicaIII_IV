@@ -4,6 +4,7 @@
   const A = SQ.App, esc = A.esc;
   const fh = s => SQ.Formula.htmlize(esc(s));
   const I = (n, z, o) => SQ.Icon(n, Object.assign({ size: z || 18 }, o || {}));
+  const guideMini = id => { const g = SQ.ReactionGuide && SQ.ReactionGuide.list.find(x => x.id === id); if (!g) return ''; return `<p class="rg-idea" style="margin-bottom:10px">${g.idea}</p><div class="rg-need" style="margin-bottom:10px"><div><span>Reactivos</span><b>${g.need}</b></div><div class="arrowbox"><span>Sobre la flecha</span><b>${g.above}</b><i></i><span>Debajo</span><b>${g.below}</b></div></div>${g.rule ? `<div class="rg-rule" style="margin-bottom:12px">${g.rule}</div>` : ''}`; };
   const FAM_IC = { Hidrocarburos: 'flame', Oxigenados: 'droplet', Benceno: 'benzene' };
 
   // ------------------------------------------------------------------ panel de reacción reutilizable
@@ -18,7 +19,7 @@
       const pre = SQ.App.reactant && (!SQ.App.reactionId || SQ.App.reactionId === r.id) ? SQ.App.reactant : null;
       SQ.App.reactant = null; SQ.App.reactionId = null;
       const ex = [r.example, r.example2];
-      main.innerHTML = `<div class="card"><div class="card-head"><span class="ch-ic">${I(FAM_IC[r.family] || 'flask', 18)}</span><h3>${esc(r.name)}</h3><span class="sp"></span><span class="chip gray">${esc(r.family)}</span></div>
+      main.innerHTML = `<div class="card"><div class="card-head"><span class="ch-ic">${I(FAM_IC[r.family] || 'flask', 18)}</span><h3>${esc(r.name)}</h3><span class="sp"></span><span class="chip gray">${esc(r.family)}</span></div>${guideMini(r.id)}
         <div class="rx-inputs">${r.inputs.map((inp, i) => `<div class="rx-in"><div class="field"><label>Reactivo ${i + 1} · ${esc(inp)}</label><div class="row" style="margin:0;gap:6px"><input class="input" data-i="${i}" value="${esc(pre && i === 0 ? (SQ.Namer.name(pre).name || '') : ex[i] || '')}" placeholder="Nombre del compuesto"><button class="ibtn" data-rand="${i}" data-tip="Ejemplo aleatorio">${I('dice')}</button>${SQ.App.lastBuilderMol ? `<button class="ibtn" data-lab="${i}" data-tip="Usar la molécula del laboratorio">${I('lab')}</button>` : ''}</div></div><div class="rx-prev" data-p="${i}"></div></div>`).join('') || `<div class="alert info sm">${I('info')}<div>Esta reacción no necesita reactivos orgánicos.</div></div>`}</div>
         ${(r.opts || []).length ? `<div class="rx-opts">${r.opts.map(o => `<div class="field"><label>${esc(o.label)}</label><div class="seg" data-o="${o.key}">${o.values.map((v, k) => `<button data-v="${esc(v)}" class="${k ? '' : 'active'}">${esc(v)}</button>`).join('')}</div></div>`).join('')}</div>` : ''}
         <div class="row wrap" style="margin-top:12px"><button class="btn primary lg" id="go">${I('play')} Reaccionar</button><label class="check-row"><input type="checkbox" id="hide"> ${I('target', 16)} Modo reto: ocultar productos</label></div></div><div id="res"></div>`;
@@ -88,8 +89,8 @@
     A.pageHead(el, 'reacciones', 'Simulador de reacciones', 'Elige una reacción, escribe los reactivos y obtén los productos reales con su explicación (Markovnikov, Zaitsev, oxidación…).', { unit: 'Unidad 1' });
     A.tabs(el, [
       { id: 'sim', label: 'Simulador', icon: 'play', render: b => reactionPanel(b, ['Hidrocarburos', 'Oxigenados', 'Benceno']) },
-      { id: 'teo1', label: 'Teoría: hidrocarburos', icon: 'book', render: b => { b.innerHTML = SQ.Views.notesHTML('hidrocarburos', 'first'); } },
-      { id: 'teo2', label: 'Teoría: oxigenados', icon: 'book', render: b => { b.innerHTML = SQ.Views.notesHTML('oxigenados', 'first'); } },
+      { id: 'teo1', label: 'Guía: hidrocarburos', icon: 'book', render: b => { b.innerHTML = SQ.Views.notesHTML('hidrocarburos', 'first'); } },
+      { id: 'teo2', label: 'Guía: oxigenados', icon: 'book', render: b => { b.innerHTML = SQ.Views.notesHTML('oxigenados', 'first'); } },
       { id: 'p1', label: 'Práctica: hidrocarburos', icon: 'target', render: b => A.Runner(b, 'hidrocarburos') },
       { id: 'p2', label: 'Práctica: oxigenados', icon: 'target', render: b => A.Runner(b, 'oxigenados') }
     ]);

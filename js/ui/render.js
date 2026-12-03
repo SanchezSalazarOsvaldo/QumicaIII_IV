@@ -82,9 +82,22 @@
     const L0 = avgBond(mol) || 50;
     const fs = opts.fontSize || Math.max(11, Math.min(18, L0 * 0.3));
     let m = mode === 'full' ? withPlacedH(mol, L0) : mol;
+    // Grupos nitro (–N⁺(=O)O⁻) se escriben como "NO₂" para que no se encimen las etiquetas.
+    const nitro = new Map();
+    if (mode !== 'full' && !opts.interactive) {
+      m.atoms.forEach(a => {
+        if (a.el !== 'N' || a.charge !== 1) return;
+        const nb = m.neighbors(a.id);
+        const os = nb.filter(n => n.atom.el === 'O' && m.neighbors(n.atom.id).length === 1);
+        const rest = nb.filter(n => !os.includes(n));
+        if (os.length === 2 && rest.length === 1 && os.some(n => n.atom.charge === -1)) nitro.set(a.id, { ox: os.map(n => n.atom.id), other: rest[0].atom });
+      });
+      if (nitro.size) { m = m.clone(); nitro.forEach(v => v.ox.forEach(id => m.removeAtom(id))); }
+    }
     const labels = new Map();
     const aro = new Set(); m.benzeneRings().forEach(r => r.forEach(id => aro.add(id)));
     for (const a of m.atoms) labels.set(a.id, labelParts(m, a, mode, aro));
+    nitro.forEach((v, id) => { const a = m.atom(id); labels.set(id, v.other.x > a.x + 1 ? [{ t: 'O' }, { t: '2', sub: true }, { t: 'N' }] : [{ t: 'N' }, { t: 'O' }, { t: '2', sub: true }]); });
     const sizes = new Map([...labels].map(([id, p]) => [id, labelSize(p, fs)]));
     let out = '';
     // anillos para dobles enlaces internos
@@ -216,7 +229,7 @@
       return `<div class="species" data-key="${s.mol.canonicalKey()}">${coef}<div class="pic">${svg(s.mol, { maxW: opts.maxW || 260, maxH: opts.maxH || 190 })}</div><div class="nm">${esc(name)}</div>${tag}${s.note ? `<div class="note">${esc(s.note)}</div>` : ''}</div>`;
     };
     const plus = '<div class="plus">+</div>';
-    const arrow = `<div class="arrow"><span class="above">${SQ.Formula.htmlize(esc(res.conditions && res.conditions.above || ''))}</span><span class="line"></span><span class="below">${esc(res.conditions && res.conditions.below || '')}</span></div>`;
+    const arrow = `<div class="arrow"><span class="above">${SQ.Formula.htmlize(esc(res.conditions && res.conditions.above || ''))}</span><span class="line"></span><span class="below">${SQ.Formula.htmlize(esc(res.conditions && res.conditions.below || ''))}</span></div>`;
     let html = `<div class="equation">${res.reactants.map(s => sp(s, false)).join(plus)}${arrow}${res.products.map(s => sp(s, true)).join(plus)}</div>`;
     if (opts.hideProducts) return html;
     if (res.intermediate && res.intermediate.length) html += `<div class="sub-eq"><b>Intermedio:</b> ${res.intermediate.map(s => sp(s)).join('')}</div>`;

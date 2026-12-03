@@ -67,23 +67,17 @@
     const L = A.levelInfo();
     el.innerHTML = `
       <section class="hero">
-        <div><h1>Química III, construyendo y practicando</h1>
-        <p>Arma moléculas con validación de valencia, simula reacciones, resuelve gases y disoluciones paso a paso y practica con ejercicios que nunca se repiten. Basado en el programa del NMS del IPN y La Liga Química.</p>
+        <div><h1>Química III</h1>
+        <p>Arma moléculas, estudia cada reacción con ejemplos dibujados y practica con ejercicios que nunca se repiten. Programa del NMS del IPN y La Liga Química.</p>
         <div class="row wrap" style="margin-top:18px"><a class="btn lg white" href="#/constructor">${I('lab')} Abrir el laboratorio</a><a class="btn lg glass" href="#/practica">${I('target')} Practicar</a><a class="btn lg glass" href="#/examen">${I('exam')} Simulacro</a></div>
         <div class="hero-stats"><div><b>${tot}</b><span>ejercicios resueltos</span></div><div><b>${A.streak()}</b><span>días seguidos</span></div><div><b>Nivel ${L.lvl}</b><span>${A.progress.xp || 0} XP</span></div><div><b>${lastExam ? lastExam.grade.toFixed(1) : '—'}</b><span>último examen</span></div></div></div>
         ${HERO_ART}
       </section>
-      <div class="paths">
-        <a class="path" href="#/constructor" style="--tc:${SQ.Themes.constructor.color}">${SQ.Badge('constructor', 44)}<h3>Construye</h3><p>Arrastra átomos y grupos: el editor respeta la valencia y te da nombre, fórmula y masa molar al instante.</p><span class="go">Ir al laboratorio ${I('arrowRight', 16)}</span></a>
-        <a class="path" href="#/teoria" style="--tc:${SQ.Themes.teoria.color}">${SQ.Badge('teoria', 44)}<h3>Estudia</h3><p>Guía de estudio por unidad con reglas, tablas y ejemplos resueltos, con buscador.</p><span class="go">Abrir la guía ${I('arrowRight', 16)}</span></a>
-        <a class="path" href="#/practica" style="--tc:${SQ.Themes.practica.color}">${SQ.Badge('practica', 44)}<h3>Practica</h3><p>Ejercicios ilustrados con pistas, XP y rachas. Cada uno se genera al momento.</p><span class="go">Empezar ${I('arrowRight', 16)}</span></a>
-        <a class="path" href="#/examen" style="--tc:${SQ.Themes.examen.color}">${SQ.Badge('examen', 44)}<h3>Evalúate</h3><p>Simulacros cronometrados por unidad o del curso completo, con calificación y revisión.</p><span class="go">Hacer examen ${I('arrowRight', 16)}</span></a>
-      </div>
       <div class="section-title">${I('grid', 20)}<h2>Temas del curso</h2></div>
-      <div class="topic-grid">${TOPIC_CARDS.map(([id, t, d, u, topic]) => { const p = pct(topic || id); const c = SQ.Themes[id].color; return `<a class="tcard" href="#/${id}" style="--tc:${c}">${SQ.Badge(id, 46)}<div class="tc-body"><span class="tc-unit">${u}</span><b>${t}</b><p>${d}</p></div>${SQ.Visuals.ring(p, 52, Math.round(p * 100) + '%', c, 6)}</a>`; }).join('')}</div>
+      <div class="topic-grid">${TOPIC_CARDS.map(([id, t, d, u, topic]) => { const p = pct(topic || id); const c = SQ.Themes[id].color; return `<a class="tcard" href="#/${id}" style="--tc:${c}">${SQ.Badge(id, 46)}<div class="tc-body"><span class="tc-unit">${u}</span><b>${t}</b><p>${d}</p></div>${SQ.Visuals.ring(p, 46, Math.round(p * 100) + '%', 'var(--brand)', 5)}</a>`; }).join('')}</div>
       <div class="section-title" style="margin-top:26px">${I('calendar', 20)}<h2>Plan de estudio del semestre</h2><span class="muted small">Marca lo que ya estudiaste</span></div>
       <div class="timeline">${SQ.Plan.map((w, i) => `<div class="tl-item ${A.progress.plan[i] ? 'done' : ''}" data-i="${i}"><button class="tl-check" aria-label="Marcar">${I('check', 16)}</button><div><b>${esc(w.w)}</b><ul>${w.topics.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div><div class="row wrap" style="justify-content:flex-end;margin:0">${w.links.map(l => `<a href="#/${l}" class="chip-btn" style="--tc:${(SQ.Themes[l] || SQ.Themes.inicio).color}">${I((SQ.Themes[l] || SQ.Themes.inicio).icon, 14)} ${esc((SQ.Themes[l] || {}).short || l)}</a>`).join('')}</div></div>`).join('')}</div>`;
-    el.querySelectorAll('.tl-check').forEach(b => b.onclick = () => { const it = b.closest('.tl-item'); const i = it.dataset.i; A.progress.plan[i] = !A.progress.plan[i]; A.store.set('progress', A.progress); it.classList.toggle('done', !!A.progress.plan[i]); });
+    el.querySelectorAll('.tl-check').forEach(b => b.onclick = () => { const it = b.closest('.tl-item'); const i = it.dataset.i; A.progress.plan[i] = !A.progress.plan[i]; A.saveProgress(); if (SQ.Cloud) SQ.Cloud.setPlan(+i, A.progress.plan[i]); it.classList.toggle('done', !!A.progress.plan[i]); });
   });
 
   // ------------------------------------------------------------------ LABORATORIO MOLECULAR
@@ -103,7 +97,7 @@
           <div class="seg" id="lab-ov"><button data-o="">${I('eye', 15)} Normal</button><button data-o="num">${I('sliders', 15)} Numeración</button><button data-o="cls">${I('layers', 15)} Tipo de C</button><button data-o="hyb">${I('atom', 15)} Hibridación</button></div>
           <span class="spacer"></span>
           <select class="select sm" id="lab-ex" style="max-width:220px"><option value="">${'Ejemplos del curso…'}</option>${EXAMPLES.map(([n, t]) => `<option value="${esc(n)}">${esc(t)}: ${esc(n)}</option>`).join('')}</select>
-          <button class="ibtn" id="lab-png" data-tip="Descargar PNG">${I('download')}</button><button class="ibtn" id="lab-save" data-tip="Guardar (.json)">${I('save')}</button><label class="ibtn" data-tip="Abrir archivo">${I('folder')}<input type="file" id="lab-open" accept=".json" hidden></label>
+          <button class="btn ghost sm" id="lab-png">${I('download', 15)} PNG</button>${SQ.Cloud && SQ.Cloud.enabled ? `<button class="btn soft sm" id="lab-cloud">${I('save', 15)} Guardar en mi cuenta</button>` : ''}<button class="btn ghost sm" id="lab-save">${I('save', 15)} Archivo</button><label class="btn ghost sm" data-tip="Abrir un archivo .json guardado">${I('folder', 15)} Abrir<input type="file" id="lab-open" accept=".json" hidden></label>
         </div>
         <div class="lab-canvas"></div>
       </div>
@@ -125,6 +119,14 @@
     nameIn.onkeydown = e => { if (e.key === 'Enter') drawName(); };
     lab.querySelector('#lab-ex').onchange = e => { if (!e.target.value) return; const p = SQ.Parser.parse(e.target.value); if (p.ok) editor.setMolecule(p.mol); e.target.value = ''; };
     lab.querySelector('#lab-png').onclick = () => { if (editor.mol.atoms.length) SQ.Render.download(editor.getMolecule(), 'png', fileName(), editor.mode); };
+    const cloudBtn = lab.querySelector('#lab-cloud');
+    if (cloudBtn) cloudBtn.onclick = () => {
+      if (!editor.mol.atoms.length) { A.toast(`${I('alert')} Primero dibuja una molécula`, 'error'); return; }
+      if (!SQ.Cloud.user) { A.toast(`${I('users')} Inicia sesión en "Mi cuenta" para guardar en la nube`, 'error'); return; }
+      const r = SQ.Namer.name(editor.mol);
+      const bg = A.modal('Guardar en mi cuenta', `<div class="field"><label>Nombre</label><input class="input" id="mt" maxlength="120" value="${esc(r.ok ? r.name : 'Mi molécula')}"></div><p class="hint">Si ya existe una con el mismo nombre, se reemplaza.</p>`, [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Guardar', cls: 'primary', onClick: m => { const t = m.querySelector('#mt').value.trim(); if (!t) return false; SQ.Cloud.saveMolecule(t, editor.getMolecule()).then(() => A.toast(`${I('check')} Guardada en tu cuenta`, 'ok')).catch(e => A.toast(esc(SQ.Cloud.errMsg(e)), 'error')); } }]);
+      setTimeout(() => { const i = bg.querySelector('#mt'); i.focus(); i.select(); }, 30);
+    };
     lab.querySelector('#lab-save').onclick = () => SQ.Render.saveBlob(new Blob([JSON.stringify(editor.mol.toJSON())], { type: 'application/json' }), fileName() + '.json');
     lab.querySelector('#lab-open').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { editor.setMolecule(SQ.Molecule.fromJSON(JSON.parse(t))); } catch (err) { A.toast('Archivo no válido', 'error'); } }); };
     const fileName = () => { const r = SQ.Namer.name(editor.mol); return (r.ok ? r.name : 'molecula').replace(/[^\w\-áéíóúñ,()]+/gi, '_').slice(0, 60); };
@@ -346,15 +348,15 @@
     const heat = `<svg viewBox="0 0 ${35 * 0 + 7 * 22} ${5 * 22}" style="width:100%;max-width:220px">${days.map(([k, n], i) => `<rect x="${(i % 7) * 22}" y="${Math.floor(i / 7) * 22}" width="18" height="18" rx="4" fill="${n ? `color-mix(in srgb, var(--tc) ${25 + 75 * n / maxD}%, var(--panel-3))` : 'var(--panel-3)'}"><title>${k}: ${n}</title></rect>`).join('')}</svg>`;
     const ex = A.progress.exams.slice().reverse();
     el.insertAdjacentHTML('beforeend', `<div class="grid3">
-      <div class="card" style="text-align:center">${SQ.Visuals.ring(L.pct, 120, 'Nv ' + L.lvl, SQ.Themes.progreso.color, 11)}<div style="margin-top:8px"><b>${A.progress.xp || 0} XP</b><div class="small muted">${L.need - L.into} XP para el nivel ${L.lvl + 1}</div></div></div>
+      <div class="card" style="text-align:center">${SQ.Visuals.ring(L.pct, 110, 'Nv ' + L.lvl, 'var(--brand)', 9)}<div style="margin-top:8px"><b>${A.progress.xp || 0} XP</b><div class="small muted">${L.need - L.into} XP para el nivel ${L.lvl + 1}</div></div></div>
       <div class="card"><div class="stats" style="margin:0"><div class="stat"><span>Ejercicios</span><b>${tot}</b></div><div class="stat"><span>Correctos</span><b>${ok}</b></div><div class="stat"><span>Racha</span><b>${A.streak()} días</b></div><div class="stat"><span>Exámenes</span><b>${A.progress.exams.length}</b></div></div></div>
       <div class="card"><div class="card-head"><span class="ch-ic">${I('calendar', 18)}</span><h3>Actividad</h3><span class="sp"></span><span class="card-sub">5 semanas</span></div>${heat}</div></div>
       <div class="section-title" style="margin-top:20px">${I('chart', 20)}<h2>Por tema</h2></div>
-      <div class="topic-grid">${Object.keys(T).map(id => { const t = A.progress.topics[id] || { attempts: 0, points: 0, correct: 0 }; const p = t.attempts ? t.points / t.attempts : 0; const c = SQ.Themes[id].color; return `<a class="tcard" href="#/practica/${id}" style="--tc:${c}">${SQ.Visuals.ring(p, 58, Math.round(p * 100) + '%', c, 7)}<div class="tc-body"><span class="tc-unit">${esc(T[id].unit)}</span><b>${esc(T[id].name)}</b><p>${t.attempts} intentos · ${t.correct} correctos</p></div></a>`; }).join('')}</div>
+      <div class="topic-grid">${Object.keys(T).map(id => { const t = A.progress.topics[id] || { attempts: 0, points: 0, correct: 0 }; const p = t.attempts ? t.points / t.attempts : 0; const c = SQ.Themes[id].color; return `<a class="tcard" href="#/practica/${id}" style="--tc:${c}">${SQ.Visuals.ring(p, 50, Math.round(p * 100) + '%', 'var(--brand)', 5)}<div class="tc-body"><span class="tc-unit">${esc(T[id].unit)}</span><b>${esc(T[id].name)}</b><p>${t.attempts} intentos · ${t.correct} correctos</p></div></a>`; }).join('')}</div>
       <div class="grid2" style="margin-top:20px">
         ${A.card('Historial de exámenes', 'exam', ex.length ? `<table class="tbl"><tr><th>Fecha</th><th>Preguntas</th><th>Calificación</th><th>Tiempo</th></tr>${ex.map(e => `<tr><td>${new Date(e.date).toLocaleDateString()}</td><td>${e.total}</td><td><span class="chip ${e.grade >= 8 ? 'ok' : e.grade >= 6 ? 'warn' : 'bad'}">${e.grade.toFixed(1)}</span></td><td>${Math.round(e.seconds / 60)} min</td></tr>`).join('')}</table>` : `<div class="empty">${I('exam', 40, { sw: 1.4 })}<p>Aún no has hecho exámenes.</p><a class="btn primary sm" href="#/examen">Hacer uno</a></div>`)}
         ${A.card('Recomendación', 'bulb', `<p>${recommend()}</p><button class="btn danger sm" id="reset">${I('trash', 15)} Borrar mi progreso</button>`)}</div>`);
-    el.querySelector('#reset').onclick = () => A.modal('Borrar progreso', '<p>Se borrarán tus estadísticas, XP, exámenes y plan guardados en este navegador. No se puede deshacer.</p>', [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Borrar', cls: 'danger solid', onClick: () => { Object.assign(A.progress, { topics: {}, exams: [], plan: {}, days: {}, xp: 0 }); A.store.set('progress', A.progress); A.route(); } }]);
+    el.querySelector('#reset').onclick = () => A.modal('Borrar progreso', `<p>Se borrarán tus estadísticas, XP, exámenes y plan guardados en este navegador. No se puede deshacer.${A.isCloud() ? ' Tu historial en la cuenta no se borra.' : ''}</p>`, [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Borrar', cls: 'danger solid', onClick: () => { Object.assign(A.progress, { topics: {}, exams: [], plan: {}, days: {}, xp: 0 }); A.saveProgress(); A.route(); } }]);
     function recommend() {
       const list = Object.keys(T).map(id => { const t = A.progress.topics[id]; return { id, p: t && t.attempts ? t.points / t.attempts : -1, n: t ? t.attempts : 0 }; });
       const none = list.filter(x => x.n === 0);

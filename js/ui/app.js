@@ -11,21 +11,32 @@
     set(k, v) { try { localStorage.setItem('q3lab.' + k, JSON.stringify(v)); } catch (e) { /* modo privado */ } }
   };
   const settings = Object.assign({ mode: 'condensed', theme: 'light', exactTemp: false, level: 'medio', goal: 10 }, store.get('settings', {}));
-  function saveSettings() { store.set('settings', settings); applySettings(); }
+  function saveSettings() { store.set('settings', settings); applySettings(); if (SQ.Cloud) SQ.Cloud.saveSettings(settings); }
   function applySettings() {
     document.documentElement.dataset.theme = settings.theme;
     if (SQ.Gases) SQ.Gases.setExact(settings.exactTemp);
   }
 
   // ------------------------------------------------------------------ progreso y XP
-  const progress = Object.assign({ topics: {}, exams: [], plan: {}, days: {}, xp: 0 }, store.get('progress', {}));
+  const EMPTY = () => ({ topics: {}, exams: [], plan: {}, days: {}, xp: 0 });
+  const progress = Object.assign(EMPTY(), store.get('progress', {}));
+  let cloudMode = false;
+  const replaceProgress = p => { Object.keys(progress).forEach(k => delete progress[k]); Object.assign(progress, EMPTY(), p); };
+  /** Guarda el progreso local (solo en modo invitado; con cuenta, la nube es la fuente). */
+  function saveProgress() { if (!cloudMode) store.set('progress', progress); }
+  function useCloudProgress(p, s) {
+    cloudMode = true; replaceProgress(p);
+    if (s) { Object.assign(settings, { mode: s.formula_mode, theme: s.theme, exactTemp: s.exact_temp, level: s.default_level, goal: s.daily_goal }); store.set('settings', settings); applySettings(); }
+    updateHud(); if (document.getElementById('view')) route();
+  }
+  function useGuestProgress() { if (!cloudMode) return; cloudMode = false; replaceProgress(store.get('progress', {})); updateHud(); if (document.getElementById('view')) route(); }
   const today = () => new Date().toISOString().slice(0, 10);
   function levelInfo(xp = progress.xp) {
     let lvl = 1, need = 100, base = 0;
     while (xp >= base + need) { base += need; lvl++; need = 100 + (lvl - 1) * 50; }
     return { lvl, into: xp - base, need, pct: (xp - base) / need };
   }
-  function record(topic, kindId, score, bonus = 0) {
+  function record(topic, kindId, score, bonus = 0, meta = {}) {
     const t = progress.topics[topic] || (progress.topics[topic] = { attempts: 0, points: 0, correct: 0, kinds: {} });
     t.attempts++; t.points += score; if (score >= 1) t.correct++;
     const k = t.kinds[kindId] || (t.kinds[kindId] = { attempts: 0, points: 0 });
@@ -34,7 +45,8 @@
     const before = levelInfo().lvl;
     const xp = Math.round(score * 10) + (score >= 1 ? bonus : 0);
     progress.xp = (progress.xp || 0) + xp;
-    store.set('progress', progress);
+    saveProgress();
+    if (SQ.Cloud && !meta.skipCloud && meta.ex) SQ.Cloud.recordAttempt(meta);
     updateHud();
     const after = levelInfo().lvl;
     if (after > before) toast(`${I('trophy', 20)} ¡Subiste al nivel ${after}!`, 'ok');
@@ -49,7 +61,9 @@
   function updateHud() {
     const h = document.querySelector('.hud-mini'); if (!h) return;
     const L = levelInfo();
-    h.innerHTML = `<span class="pill-stat flame" data-tip="Días seguidos estudiando" data-tip-pos="bottom">${I('flame', 16)} ${streak()}</span><span class="pill-stat xp" data-tip="Experiencia total" data-tip-pos="bottom">${I('star', 16)} ${progress.xp || 0} XP</span><span class="pill-stat lvl" data-tip="${L.into}/${L.need} XP para el siguiente nivel" data-tip-pos="bottom">${I('trophy', 16)} Nivel ${L.lvl}</span>`;
+    const C = SQ.Cloud;
+    const acct = !C || !C.enabled ? '' : C.user ? `<a class="acct-chip" href="#/cuenta" data-tip="${C.status === 'error' ? 'Sincronización pendiente' : 'Sincronizado'}" data-tip-pos="bottom"><span class="av">${esc(((C.profile && C.profile.display_name) || '?').slice(0, 1).toUpperCase())}</span>${esc((C.profile && C.profile.display_name) || '')}<span class="sync-dot ${C.status === 'error' ? 'err' : C.status === 'online' ? 'on' : ''}"></span></a>` : `<a class="btn sm" href="#/cuenta">${I('users', 16)} Iniciar sesión</a>`;
+    h.innerHTML = acct + `<span class="pill-stat flame" data-tip="Días seguidos estudiando" data-tip-pos="bottom">${I('flame', 16)} ${streak()}</span><span class="pill-stat xp" data-tip="Experiencia total" data-tip-pos="bottom">${I('star', 16)} ${progress.xp || 0} XP</span><span class="pill-stat lvl" data-tip="${L.into}/${L.need} XP para el siguiente nivel" data-tip-pos="bottom">${I('trophy', 16)} Nivel ${L.lvl}</span>`;
   }
 
   // ------------------------------------------------------------------ utilidades de UI
@@ -149,6 +163,7 @@
         const r = ex.check(a);
         answered = true;
         if (usedHint && r.score >= 1) r.score = 0.8;
+        r.usedHint = usedHint;
         let xp = 0;
         if (opts.onAnswered) xp = opts.onAnswered(r, a) || 0;
         showResult(r, xp);
@@ -289,9 +304,9 @@
         let ex;
         try { ex = SQ.Generators.generate(topic, kind || null, level); }
         catch (e) { body.innerHTML = `<div class="alert error">${I('alert')} <div>No se pudo generar el ejercicio: ${esc(e.message)}. Intenta de nuevo.</div></div>`; return; }
-        const r0 = renderExercise(body, ex, { level, onAnswered: (r) => {
+        const r0 = renderExercise(body, ex, { level, onAnswered: (r, a) => {
           tot++; if (r.score >= 1) { ok++; st++; } else st = 0;
-          const xp = record(topic, ex.kindId, r.score, Math.min(10, (st - 1) * 2));
+          const xp = record(topic, ex.kindId, r.score, Math.min(10, (st - 1) * 2), { ex, result: r, answer: a, level });
           xpS += xp; paint();
           setTimeout(() => {
             const row = r0.card.querySelector('.next-row');
@@ -308,6 +323,46 @@
     container.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { level = b.dataset.l; settings.level = level; saveSettings(); paint(); next(); });
     paint(); next();
   }
+
+  // ------------------------------------------------------------------ bloques vivos dentro de la teoría
+  const SYN = { nitracion: ['benceno_nitracion', {}], bromacion: ['benceno_halogenacion', { X: 'Br' }], cloracion: ['benceno_halogenacion', { X: 'Cl' }], sulfonacion: ['benceno_sulfonacion', {}] };
+  const rxCache = new Map();
+  function runCatalog(id, mols, opts) { const r = SQ.Reactions.CATALOG.find(x => x.id === id); return r ? r.fn(mols, opts || {}) : { ok: false, error: 'Reacción desconocida' }; }
+  /** Dibuja los bloques data-rx, data-syn y data-mol que estén visibles (no dentro de un <details> cerrado). */
+  function hydrate(rootEl) {
+    if (!rootEl || !SQ.Reactions) return;
+    rootEl.querySelectorAll('[data-rx]:not([data-done]), [data-syn]:not([data-done]), [data-mol]:not([data-done])').forEach(n => {
+      const closed = n.closest('details:not([open])'); if (closed) return;
+      n.dataset.done = '1';
+      try {
+        if (n.dataset.mol) {
+          const p = SQ.Parser.parse(n.dataset.mol);
+          n.className += ' mol-card';
+          n.innerHTML = p.ok ? `${SQ.Render.svg(p.mol, { maxW: 170, maxH: 120 })}<div class="cap">${esc(n.dataset.mol)}</div>` : '';
+          return;
+        }
+        if (n.dataset.syn) {
+          let mol = SQ.Parser.parse('benceno').mol; let html = '';
+          n.dataset.syn.split(',').forEach((k, i) => {
+            const [id, o] = SYN[k]; const r = runCatalog(id, [mol], o);
+            html += `<div class="rg-step"><span class="sn">${i + 1}</span>${SQ.Render.reaction(r, { maxW: 150, maxH: 120 })}</div>`;
+            mol = r.products.find(x => x.mol).mol;
+          });
+          n.innerHTML = html; return;
+        }
+        const key = n.dataset.rx + '|' + n.dataset.ex + '|' + n.dataset.opts;
+        let r = rxCache.get(key);
+        if (!r) {
+          const names = n.dataset.ex ? n.dataset.ex.split('|') : [];
+          const mols = names.map(x => SQ.Parser.parse(x).mol);
+          r = runCatalog(n.dataset.rx, mols, JSON.parse(n.dataset.opts || '{}'));
+          rxCache.set(key, r);
+        }
+        n.innerHTML = r.ok === false ? '' : SQ.Render.reaction(r, { maxW: 170, maxH: 130 });
+      } catch (e) { n.innerHTML = ''; }
+    });
+  }
+  document.addEventListener('toggle', e => { if (e.target.tagName === 'DETAILS' && e.target.open) hydrate(e.target); }, true);
 
   // ------------------------------------------------------------------ navegación
   const NAV = [
@@ -330,7 +385,9 @@
     { id: 'progreso', label: 'Mi progreso' },
     { group: 'Consulta' },
     { id: 'teoria', label: 'Guía de estudio' },
-    { id: 'tabla', label: 'Tabla periódica' }
+    { id: 'tabla', label: 'Tabla periódica' },
+    { group: 'Cuenta' },
+    { id: 'cuenta', label: 'Mi cuenta' }
   ];
   const UNIT_OF = {}; { let g = ''; NAV.forEach(n => { if (n.group) g = n.group; else UNIT_OF[n.id] = g; }); }
   const views = {};
@@ -361,6 +418,7 @@
     document.getElementById('menu-btn').onclick = () => document.body.classList.toggle('nav-open');
     document.body.addEventListener('click', e => { if (document.body.classList.contains('nav-open') && (e.target.closest('.nav a') || !e.target.closest('.sidebar, #menu-btn'))) document.body.classList.remove('nav-open'); });
     paintSet(); updateHud();
+    if (SQ.Cloud) { SQ.Cloud.on(() => updateHud()); SQ.Cloud.init(); }
   }
 
   function route() {
@@ -385,9 +443,11 @@
   function start() {
     applySettings();
     buildShell();
+    let pend = false;
+    new MutationObserver(() => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; hydrate(document.getElementById('view')); }); }).observe(document.getElementById('view'), { childList: true, subtree: true });
     window.addEventListener('hashchange', route);
     route();
   }
 
-  SQ.App = { settings, saveSettings, store, progress, record, streak, levelInfo, updateHud, toast, modal, tabs, pageHead, card, molCard, openInBuilder, renderExercise, Runner, registerView, start, esc, NAV, route, pendingMol: null, LEVELS, lvlBars };
+  SQ.App = { settings, saveSettings, store, progress, saveProgress, useCloudProgress, useGuestProgress, isCloud: () => cloudMode, record, streak, levelInfo, updateHud, toast, modal, tabs, pageHead, card, molCard, openInBuilder, renderExercise, Runner, registerView, start, hydrate, esc, NAV, route, pendingMol: null, LEVELS, lvlBars };
 })(typeof window !== 'undefined' ? window : globalThis);

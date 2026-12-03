@@ -37,13 +37,14 @@ Con Node.js instalado: `npm test`. Verifica la nomenclatura (estructura → nomb
 | **Nomenclatura** | Nombre ↔ estructura en ambos sentidos, reglas, tabla de grupos funcionales, radicales y raíces numéricas, y práctica. |
 | **Isomería** | Genera **todos** los isómeros estructurales de una fórmula (C₅H₁₂, C₄H₁₀O, C₄H₈O₂…) y clasifica el tipo de isomería entre dos compuestos. |
 | **Tipos y mecanismos** | Rupturas homolítica y heterolítica animadas, reactivos nucleófilos, electrófilos y radicales, y efecto inductivo visual. |
-| **Simulador de reacciones** | 22 reacciones que trabajan sobre la estructura real: Dumas, halogenación, combustión balanceada, cracking, deshidratación (Saytzeff), hidrogenación, hidrohalogenación e hidratación (Markovnikov), polimerización, oxidación y reducción, esterificación, hidrólisis ácida y alcalina, saponificación y reacciones del benceno con efecto director. Incluye un **modo reto** que oculta los productos. |
-| **Benceno** | Arma derivados en el anillo, obtén sus nombres (derivado del benceno o del nombre común, o-/m-/p-), visualiza los efectos directores, la resonancia y las reacciones. |
-| **Estado gaseoso** | Conversiones (°C, K, °F, R; presión, volumen, masa), mol y masa molar, leyes de Boyle, Charles, Gay-Lussac, combinada, gases ideales y densidad **con procedimiento completo** (datos, conversión, despeje, sustitución y resultado), gráficas y un simulador de partículas. |
+| **Simulador de reacciones** | 22 reacciones que trabajan sobre la estructura real: Dumas, halogenación, combustión balanceada, cracking, deshidratación (Saytzeff), hidrogenación, hidrohalogenación e hidratación (Markovnikov), polimerización, oxidación y reducción, esterificación, hidrólisis ácida y alcalina, saponificación y reacciones del benceno con efecto director. Incluye un **modo reto** que oculta los productos. Cada reacción muestra qué reactivos necesita, qué va **sobre y debajo de la flecha** (catalizador y condiciones), la ecuación general y ejemplos dibujados. |
+| **Benceno** | Arma derivados en el anillo, obtén sus nombres (derivado del benceno o del nombre común, o-/m-/p-), visualiza los efectos directores, la resonancia y las reacciones. Incluye la **prioridad para nombrar** (qué grupo es el carbono 1), **qué grupo manda cuando hay varios** en el anillo y el **orden de síntesis** (por qué importa qué reacción haces primero), con ejercicios generados de cada caso. |
+| **Estado gaseoso** | Conversiones (°C, K, °F, R; presión, volumen, masa), mol y masa molar, leyes de Boyle, Charles, Gay-Lussac, combinada, gases ideales y densidad **con procedimiento completo** (datos, conversión, despeje, sustitución y resultado), gráficas y un simulador de partículas. Incluye una **tabla general de unidades**: qué representa cada una y su equivalencia. |
 | **Disoluciones** | % m/m, % m/v, % v/v, ppm, molaridad, molalidad, normalidad, fracción molar, dilución y principio de equivalencia con procedimiento; peso equivalente automático y un vaso interactivo para las disoluciones empíricas. |
 | **Práctica por tema** | Cada tema tiene su propio **generador de ejercicios**: las moléculas, los reactivos y los valores se crean al momento, así que nunca se repiten. Cada ejercicio viene **ilustrado** (cilindros con émbolo y manómetro, vasos, buretas, termómetros, balanza, reacciones con el producto oculto), con pistas, validación en vivo de lo que escribes, XP, niveles, rachas y meta diaria. Hay 3 niveles y varios tipos de ejercicio (nombrar, dibujar, opción múltiple, numéricos y de teoría). |
 | **Exámenes y simulacros** | Simulacros por unidad, examen final o examen personalizado, con temporizador, modo de calificación al final o modo guiado, calificación de 0 a 10 y revisión con la solución de cada pregunta. |
 | **Mi progreso** | Aciertos por tema, historial de exámenes y recomendación del tema a reforzar. |
+| **Mi cuenta** | Registro e inicio de sesión, sincronización en la nube, moléculas guardadas y grupos (el profesor ve el avance de su grupo). Requiere configurar Supabase (sección 3). |
 | **Guía de estudio** | Resumen de toda la teoría del curso con buscador. |
 | **Tabla periódica** | Masas atómicas, números de oxidación y calculadora de masa molar y composición porcentual. |
 
@@ -56,13 +57,76 @@ El sistema sigue las reglas de los apuntes del curso (orden alfabético por nomb
 
 ---
 
-## 3. Publicarlo en internet (gratis)
+## 3. Cuentas, base de datos y despliegue (Supabase + Vercel + Render)
 
-Como no tiene paso de compilación, basta con subir la carpeta tal cual:
+La app funciona **sin cuentas** desde el primer momento: el progreso se guarda en el navegador. Si configuras Supabase se activan las cuentas:
 
-- **Netlify Drop:** entra a <https://app.netlify.com/drop> y arrastra la carpeta `quimica3-lab`. Te da una URL al momento.
-- **GitHub Pages:** crea un repositorio, sube el contenido de la carpeta y ve a **Settings → Pages → Deploy from a branch → `main` / `(root)`**. Queda en `https://TU-USUARIO.github.io/NOMBRE-DEL-REPO/`.
-- **Vercel:** `npx vercel` dentro de la carpeta (o importa el repositorio desde vercel.com). No configures ningún comando de build.
+- Registro e inicio de sesión con correo, y recuperación de contraseña.
+- El progreso, los exámenes, el plan de estudio y los ajustes se sincronizan en la nube.
+- Las moléculas se guardan desde el laboratorio.
+- Hay grupos con profesor: el profesor crea un grupo y comparte su código, y ve el avance de sus alumnos (con descarga en CSV).
+
+Si se va el internet, la app guarda las respuestas en una cola y las sube al reconectar.
+
+| Servicio | Para qué | Costo |
+|---|---|---|
+| **Supabase** | Base de datos PostgreSQL y cuentas de usuario | Plan gratuito |
+| **Vercel** | Publicar la app (sitio estático rápido) | Plan gratuito |
+| **Render** | Servidor Node opcional: la misma app más la API `/api/reporte-grupo` y `/api/health` | Plan gratuito (se duerme tras 15 min sin uso) |
+
+> Usa Vercel **o** Render para la app; no necesitas los dos. Puedes usar los dos si quieres la app en Vercel y la API en Render.
+
+### Paso 1. Crear la base de datos en Supabase
+1. Entra a <https://supabase.com>, crea un proyecto y anota la contraseña de la base de datos.
+2. Ve a **SQL Editor → New query** y ejecuta, **en este orden**, el contenido de:
+   1. `supabase/migrations/20261202000100_schema.sql` (tablas y disparadores)
+   2. `supabase/migrations/20261202000200_security.sql` (seguridad RLS, funciones y vistas)
+   3. `supabase/seed.sql` (temas, tipos de ejercicio, plan y logros)
+
+   O con la CLI de Supabase: `npx supabase link --project-ref TU_REF` y luego `npx supabase db push` (la semilla se carga con `npx supabase db reset` en local, o pégala en el SQL Editor).
+3. En **Authentication → URL Configuration**:
+   - Pon en **Site URL** la dirección donde publicarás la app (por ejemplo `https://quimica3-lab.vercel.app`).
+   - Agrega esa misma dirección y `http://127.0.0.1:5500` en **Redirect URLs**.
+4. En **Project Settings → API** copia la **Project URL** y la **anon public key**. **No uses la `service_role` key** en la app.
+5. Para que alguien sea **profesor**, después de que se registre ejecuta en el SQL Editor:
+   ```sql
+   update public.profiles set role = 'profesor' where username = 'su_usuario';
+   ```
+
+El diseño de la base de datos, el diagrama entidad-relación y las reglas de seguridad están en [`docs/database.md`](docs/database.md).
+
+### Paso 2. Probar en tu computadora
+Abre `js/cloud/config.js` y pega la URL y la anon key:
+```js
+window.Q3_CONFIG = { supabaseUrl: 'https://TU-PROYECTO.supabase.co', supabaseAnonKey: 'eyJ...', apiUrl: '' };
+```
+Abre la app con Live Server (o `npm start`) y entra a **Mi cuenta**. Si vas a subir el código a GitHub, regresa los valores a `''`: en Vercel y Render se ponen como variables de entorno.
+
+### Paso 3A. Publicar en Vercel
+1. Sube la carpeta a un repositorio de GitHub.
+2. En <https://vercel.com> elige **Add New → Project** e importa el repositorio. Vercel lee `vercel.json` solo, así que no cambies el framework (*Other*) ni la carpeta de salida.
+3. En **Environment Variables** agrega `SUPABASE_URL` y `SUPABASE_ANON_KEY`.
+4. Presiona **Deploy**. En cada despliegue, `scripts/build-config.js` genera `js/cloud/config.js` con esas variables.
+5. Copia tu URL (`https://….vercel.app`) a **Site URL** y **Redirect URLs** en Supabase.
+
+### Paso 3B. Publicar en Render
+1. En <https://render.com> elige **New → Blueprint** y conecta el repositorio. Render lee `render.yaml` y crea el servicio web `node server.js`.
+2. Llena las variables que te pide: `SUPABASE_URL`, `SUPABASE_ANON_KEY` y, si la app vive en Vercel, `FRONTEND_ORIGIN` (por ejemplo `https://quimica3-lab.vercel.app`) para permitir CORS.
+3. Comprueba que `https://TU-SERVICIO.onrender.com/api/health` responda `{"ok":true,…}`.
+4. Si usas Render para la app, agrega su URL en Supabase (Site URL y Redirect URLs).
+
+### Variables de entorno
+| Variable | Dónde | Ejemplo |
+|---|---|---|
+| `SUPABASE_URL` | Vercel y Render | `https://abcd.supabase.co` |
+| `SUPABASE_ANON_KEY` | Vercel y Render | `eyJhbGciOi…` (anon public) |
+| `API_URL` | Vercel (opcional) | `https://quimica3-lab.onrender.com` |
+| `FRONTEND_ORIGIN` | Render (opcional) | `https://quimica3-lab.vercel.app` |
+
+Hay una plantilla en `.env.example`.
+
+### Pruebas de la base de datos (opcional)
+Con PostgreSQL 15 o superior en tu computadora, ejecuta `bash tests/db/run.sh`. Aplica las migraciones sobre una base temporal y comprueba que cada usuario vea solo lo que le corresponde.
 
 ---
 
@@ -71,7 +135,9 @@ Como no tiene paso de compilación, basta con subir la carpeta tal cual:
 ```
 quimica3-lab/
 ├── index.html            Página principal (carga todos los scripts)
-├── css/styles.css        Estilos (tema claro y oscuro, diseño adaptable)
+├── css/styles.css        Estilos base (tema claro y oscuro, diseño adaptable)
+├── css/calm.css          Capa de diseño limpio (un solo color de acento)
+├── js/cloud/             Cuentas: config.js (llaves públicas) y cloud.js (Supabase, cola sin conexión)
 ├── js/core/              Núcleo químico (no depende del navegador; se prueba con Node)
 │   ├── elements.js       Tabla periódica, masas, números de oxidación
 │   ├── formula.js        Lector de fórmulas, masa molar, equivalentes
@@ -85,17 +151,20 @@ quimica3-lab/
 │   ├── gases.js          Unidades y leyes de los gases con procedimiento
 │   ├── solutions.js      Concentraciones de disoluciones
 │   └── generators.js     Generadores de ejercicios por tema
-├── js/data/              Guía de estudio, plan semanal y banco de teoría
+├── js/data/              Guía de estudio, guía visual de reacciones, plan semanal y banco de teoría
 ├── js/ui/                Íconos vectoriales, ilustraciones, dibujo SVG, editor molecular y armazón de la app
 ├── js/views/             Pantallas de cada sección
-├── tests/                Pruebas (npm test)
-├── server.js             Servidor local sin dependencias
+├── supabase/             Migraciones SQL, semilla y config de la CLI
+├── docs/database.md      Diseño de la base de datos y diagrama ER
+├── scripts/              build-config.js (Vercel) y gen-seed.js (semilla)
+├── tests/                Pruebas (npm test) y pruebas de la base de datos (tests/db)
+├── server.js             Servidor sin dependencias (local y Render) con API
+├── vercel.json · render.yaml   Configuración de despliegue
 └── .vscode/              Extensión recomendada y configuración de depuración
 ```
 
 ### Personalizar
 - **Preguntas de teoría:** agrégalas en `js/data/theory-bank.js` con el formato `[tema, pregunta, respuesta correcta, [distractores], explicación]`.
 - **Nuevos tipos de ejercicio:** en `js/core/generators.js`, agrega un objeto `{ id, label, fn }` a la lista del tema; `fn` devuelve el enunciado, el tipo de respuesta, `check()` y la solución.
-- **Guía de estudio:** en `js/data/theory-notes.js`.
-#   Q u m i c a I I I _ I V  
- 
+- **Guía de estudio:** en `js/data/theory-notes.js`. Las tarjetas de reacciones (reactivos, condiciones sobre la flecha, ecuación general y ejemplos dibujados) están en `js/data/reaction-guide.js`.
+- **Si agregas temas o tipos de ejercicio**, regenera la semilla con `node scripts/gen-seed.js` y vuelve a ejecutar `supabase/seed.sql`. Los intentos de un tipo que no esté en la base serían rechazados.
