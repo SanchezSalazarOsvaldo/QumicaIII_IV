@@ -1,0 +1,12 @@
+{
+  "name": "quimica3-lab",
+  "version": "1.0.0",
+  "description": "Sistema de estudio interactivo de Química III (NMS IPN): constructor molecular, nomenclatura, reacciones orgánicas, benceno, isomería, gases y disoluciones.",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/run-all.js"
+  },
+  "engines": { "node": ">=16" },
+  "license": "MIT"
+}

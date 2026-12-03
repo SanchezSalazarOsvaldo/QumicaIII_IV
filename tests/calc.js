@@ -1,0 +1,16 @@
+const SQ = require('./load.js');
+const G=SQ.Gases, S=SQ.Solutions, f=G.fmt;
+const pr = (t,r)=>console.log(t.padEnd(30), f(r.value), r.unit, '\n   ', r.steps.map(s=>s.title+': '+s.lines.join(' | ')).join('\n    '));
+console.log(G.temperatureAll(-130,'°C'));
+pr('V CH4', G.solveLaw(G.LAWS.idealMasa,{P:{value:800,unit:'mmHg'},m:{value:22.5,unit:'g'},PM:{value:SQ.Formula.molarMass('CH4').value},T:{value:27,unit:'°C'}},'V'));
+pr('d CO2', G.solveLaw(G.LAWS.densidad,{P:{value:750,unit:'mmHg'},PM:{value:44.01},T:{value:40,unit:'°C'}},'d'));
+pr('m H2S', G.solveLaw(G.LAWS.idealMasa,{P:{value:1.5,unit:'atm'},V:{value:30,unit:'L'},PM:{value:34.08},T:{value:20,unit:'°C'}},'m'));
+pr('Boyle', G.solveLaw(G.LAWS.boyle,{P1:{value:760,unit:'mmHg'},V1:{value:4000,unit:'mL'},P2:{value:1520,unit:'mmHg'}},'V2','mL'));
+pr('%m/m', G.solveLaw(S.LAWS.pmm,{ms:{value:40.5,unit:'g'},md:{value:75,unit:'g'}},'pct'));
+pr('M', G.solveLaw(S.LAWS.molaridad,{m:{value:40.5,unit:'g'},PM:{value:SQ.Formula.molarMass('NH4Cl').value},V:{value:0.75,unit:'L'}},'M'));
+pr('N MgOH2', G.solveLaw(S.LAWS.equivalencia,{V1:{value:33,unit:'mL'},N2:{value:0.15},V2:{value:18.3,unit:'mL'}},'N1'));
+pr('eq CaCO3', G.solveLaw(S.LAWS.equivalentes,{N:{value:0.25},V:{value:55,unit:'mL'}},'eq'));
+console.log(S.pesoEquivalente('CaCO3'), S.pesoEquivalente('Mg(OH)2'), S.pesoEquivalente('H2SO4'), S.pesoEquivalente('Al2(SO4)3').eqPorMol);
+pr('dil', G.solveLaw(S.LAWS.dilucion,{C1:{value:2},C2:{value:0.2},V2:{value:250,unit:'mL'}},'V1','mL'));
+console.log(G.molCalc('NaCl','masa',585,'g').steps);
+console.log(G.convert('P',1,'atm','psi'), G.convert('V',1,'ft³','gal'));

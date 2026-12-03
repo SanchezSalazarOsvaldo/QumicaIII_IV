@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Química III Lab · Estudio interactivo</title>
+  <meta name="description" content="Sistema de estudio de Química III: constructor molecular, nomenclatura, reacciones orgánicas, benceno, isomería, gases y disoluciones con ejercicios generados al momento y exámenes.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,6 90,28 90,72 50,94 10,72 10,28' fill='%230f766e'/%3E%3Ctext x='50' y='62' font-size='34' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EQ3%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="app"><div class="boot"><div class="spinner"></div>Cargando Química III Lab…</div></div>
+  <noscript>Esta aplicación necesita JavaScript.</noscript>
+
+  <!-- Núcleo químico (sin dependencias externas) -->
+  <script src="js/core/elements.js"></script>
+  <script src="js/core/formula.js"></script>
+  <script src="js/core/molecule.js"></script>
+  <script src="js/core/layout.js"></script>
+  <script src="js/core/smiles.js"></script>
+  <script src="js/core/namer.js"></script>
+  <script src="js/core/parser.js"></script>
+  <script src="js/core/reactions.js"></script>
+  <script src="js/core/isomers.js"></script>
+  <script src="js/core/gases.js"></script>
+  <script src="js/core/solutions.js"></script>
+  <script src="js/data/theory-bank.js"></script>
+  <script src="js/data/theory-notes.js"></script>
+  <script src="js/core/generators.js"></script>
+  <!-- Interfaz -->
+  <script src="js/ui/icons.js"></script>
+  <script src="js/ui/render.js"></script>
+  <script src="js/ui/visuals.js"></script>
+  <script src="js/ui/editor.js"></script>
+  <script src="js/ui/app.js"></script>
+  <script src="js/views/views-main.js"></script>
+  <script src="js/views/views-reactions.js"></script>
+  <script src="js/views/views-calc.js"></script>
+  <script src="js/views/views-eval.js"></script>
+  <script>SQ.App.start();</script>
+</body>
+</html>
