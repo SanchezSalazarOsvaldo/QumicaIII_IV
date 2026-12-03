@@ -141,12 +141,12 @@
         { k: 'idea', title: 'Un anillo muy estable', html: `<p>El benceno (C₆H₆) es un hexágono plano: sus 6 electrones π están repartidos en todo el anillo (<b>resonancia</b>). Por eso <b>no hace adiciones</b> como un alqueno: prefiere <b>sustituir</b> un H.</p>`, mols: ['benceno', 'tolueno', 'fenol', 'anilina', 'ácido benzoico', 'benzaldehído'] },
         { k: 'regla', title: 'Dos sustituyentes: orto, meta, para', html: T([['<b>o-</b> orto', '1,2', 'vecinos'], ['<b>m-</b> meta', '1,3', 'un carbono entre ellos'], ['<b>p-</b> para', '1,4', 'opuestos']], ['Prefijo', 'Posiciones', 'Cómo se ven']) + '<p class="tip">Con TRES o más sustituyentes ya no se usan o-, m-, p-: solo números.</p>', mols: ['o-xileno', 'm-xileno', 'p-xileno'] },
         { k: 'regla', title: 'Tabla de prioridades: ¿quién es el carbono 1?', html: `<p>El grupo de mayor prioridad da el <b>nombre base</b> y su carbono es el <b>1</b>:</p><ol class="lz-prio"><li>–COOH <small>ácido benzoico</small></li><li>–SO₃H <small>ácido bencensulfónico</small></li><li>–COOR <small>benzoato de…</small></li><li>–CHO <small>benzaldehído</small></li><li>–OH <small>fenol</small></li><li>–NH₂ <small>anilina</small></li><li>–CH₃ <small>tolueno</small></li></ol><p>Halógenos, –NO₂, –OR y otros alquilos solo van como prefijos, en orden alfabético.</p>` },
-        { k: 'ejemplo', title: 'Todos los nombres del m-cresol', problem: '<p>Escribe todos los nombres posibles (Ejercicio 30).</p>', mols: ['3-metilfenol'], steps: [
+        { k: 'ejemplo', title: 'Todos los nombres del o-cresol', problem: '<p>Escribe todos los nombres posibles de este compuesto.</p>', mols: ['2-metilfenol'], steps: [
           ['Prioridad', '–OH gana a –CH₃ → nombre base <b>fenol</b>, el C del –OH es el 1.'],
-          ['Con números', 'El metil queda en el 3 → <b>3-metilfenol</b>.'],
-          ['Con prefijo', '1,3 = meta → <b>m-metilfenol</b>.'],
-          ['Como derivado del benceno', 'Ambos como prefijos en orden alfabético: <b>1-hidroxi-3-metilbenceno</b> o <b>m-hidroximetilbenceno</b>.'],
-          ['Nombre común', '<b>m-cresol</b>.']] },
+          ['Con números', 'El metil queda al lado, en el 2 → <b>2-metilfenol</b>.'],
+          ['Con prefijo', '1,2 = orto → <b>o-metilfenol</b>.'],
+          ['Como derivado del benceno', 'Ambos como prefijos en orden alfabético: <b>1-hidroxi-2-metilbenceno</b> o <b>o-hidroximetilbenceno</b>.'],
+          ['Nombre común', '<b>o-cresol</b>.']] },
         { k: 'pregunta', q: '¿Cuál es el nombre base del compuesto con –COOH y –NH₂ en posición para?', options: ['ácido p-aminobenzoico', 'p-carboxianilina', '4-aminobenceno', 'p-aminotolueno'], ok: 0, why: '–COOH tiene la mayor prioridad: el nombre base es ácido benzoico y el –NH₂ va como prefijo amino.' }
       ] },
       { id: 'bz-2', title: 'Sustitución: reactivo + catalizador', mins: 7, goal: 'Saber qué reactivo y qué catalizador lleva cada reacción del benceno.', slides: [
@@ -176,18 +176,19 @@
       { id: 'gas-1', title: 'Variables y conversiones', mins: 6, goal: 'Pasar presión, volumen y temperatura a las unidades que pide la fórmula.', slides: [
         { k: 'idea', title: 'Un gas se describe con P, V, T y n', html: T([['P', 'presión', 'atm · mmHg · cmHg · pulg Hg · psi (lb/pulg²) · kg/cm²'], ['V', 'volumen', 'L · mL · cm³ · gal · pie³'], ['T', 'temperatura', '<b>siempre en escala absoluta: K o R</b>'], ['n', 'moles', 'n = masa / PM']], ['Símbolo', 'Variable', 'Unidades']) },
         { k: 'regla', title: 'Equivalencias que más se usan', html: T([['1 atm', '760 mmHg = 76 cmHg = 29.92 pulg Hg = 14.7 lb/pulg² = 1.033 kg/cm²'], ['1 L', '1000 mL = 1000 cm³'], ['1 gal', '3.785 L'], ['1 pie³', '28.32 L'], ['1 lb', '454 g'], ['K', '°C + 273'], ['R', '°F + 460'], ['K', 'R ÷ 1.8']], ['Unidad', 'Equivale a']) + '<p class="tip">CNPT (condiciones normales): 273 K y 1 atm. Un mol de gas ocupa 22.4 L.</p>' },
-        { k: 'ejemplo', title: 'Convierte 200 °F a kelvin', problem: '<p>Pasa 200 °F a K (como en el Ejercicio 40).</p>', visual: { type: 'thermo', value: 200, from: '°F', to: 'K' }, steps: [
-          ['A Rankine', 'R = °F + 460 = 200 + 460 = <b>660 R</b>.'],
-          ['A kelvin', 'K = R ÷ 1.8 = 660 ÷ 1.8 = <b>366.7 K</b>.']] },
-        { k: 'ejemplo', title: 'Convierte 35 pulg Hg a mmHg', problem: '<p>35 pulg Hg → mmHg</p>', steps: [
+        { k: 'ejemplo', title: 'Convierte 104 °F a kelvin', problem: '<p>Pasa 104 °F a K.</p>', visual: { type: 'thermo', value: 104, from: '°F', to: 'K' }, steps: [
+          ['A Rankine', 'R = °F + 460 = 104 + 460 = <b>564 R</b>.'],
+          ['A kelvin', 'K = R ÷ 1.8 = 564 ÷ 1.8 = <b>313.3 K</b>.'],
+          ['Comprueba', 'Por °C: (104 – 32) ÷ 1.8 = 40 °C → 40 + 273 = 313 K. ✔']] },
+        { k: 'ejemplo', title: 'Convierte 31 pulg Hg a mmHg', problem: '<p>31 pulg Hg → mmHg</p>', steps: [
           ['Factor', '1 pulg = 2.54 cm = 25.4 mm, así que 1 pulg Hg = 25.4 mmHg.'],
-          ['Multiplica', '35 pulg Hg × 25.4 mmHg/pulg Hg = <b>889 mmHg</b>.'],
-          ['Comprueba', '889 ÷ 760 = 1.17 atm (tiene sentido: es poco más que 1 atm).']] },
+          ['Multiplica', '31 pulg Hg × 25.4 mmHg/pulg Hg = <b>787.4 mmHg</b>.'],
+          ['Comprueba', '787.4 ÷ 760 = 1.04 atm (tiene sentido: es poco más que 1 atm).']] },
         { k: 'pregunta', q: '¿Por qué la temperatura se pasa a K o R antes de usar las leyes?', options: ['Porque las leyes son proporcionales a la temperatura absoluta', 'Porque los °C no existen en química', 'Solo por costumbre', 'Para que el resultado salga positivo siempre'], ok: 0, why: 'A 0 °C el gas sí tiene volumen; las proporciones solo funcionan desde el cero absoluto (0 K).' }
       ] },
       { id: 'gas-2', title: 'Boyle, Charles y Gay-Lussac', mins: 6, goal: 'Elegir la ley correcta según qué permanece constante.', slides: [
         { k: 'regla', title: 'Busca la palabra “constante”', html: T([['<b>Boyle</b>', 'T constante (isotérmico)', 'P₁V₁ = P₂V₂', 'si P sube, V baja'], ['<b>Charles</b>', 'P constante (isobárico)', 'V₁/T₁ = V₂/T₂', 'si T sube, V sube'], ['<b>Gay-Lussac</b>', 'V constante (isocórico, tanque rígido)', 'P₁/T₁ = P₂/T₂', 'si T sube, P sube'], ['<b>General</b>', 'nada constante', 'P₁V₁/T₁ = P₂V₂/T₂', '—']], ['Ley', 'Qué no cambia', 'Fórmula', 'Idea']) },
-        { k: 'ver', title: 'Boyle: comprimir sube la presión', visual: { type: 'gas', lawId: 'boyle', inputs: { P1: { value: 70, unit: 'cmHg' }, V1: { value: 900, unit: 'mL' }, V2: { value: 600, unit: 'mL' } }, unknown: 'P2' }, html: '<p>Mismo gas, misma temperatura: si el volumen baja a 2/3, la presión sube 3/2.</p>' },
+        { k: 'ver', title: 'Boyle: comprimir sube la presión', visual: { type: 'gas', lawId: 'boyle', inputs: { P1: { value: 60, unit: 'cmHg' }, V1: { value: 1500, unit: 'mL' }, V2: { value: 1000, unit: 'mL' } }, unknown: 'P2' }, html: '<p>Mismo gas, misma temperatura: si el volumen baja a 2/3, la presión sube 3/2.</p>' },
         { k: 'ver', title: 'Gay-Lussac: tanque rígido', visual: { type: 'gas', lawId: 'gaylussac', inputs: { P1: { value: 2, unit: 'atm' }, T1: { value: 300, unit: 'K' }, T2: { value: 450, unit: 'K' } }, unknown: 'P2' }, html: '<p>El volumen no puede cambiar, así que al calentar sube la presión.</p>' },
         { k: 'ejemplo', title: 'Problema tipo examen (Boyle)', problem: '<p>Un gas ocupa 12 L a 1.5 atm. A temperatura constante se comprime hasta 4 L. ¿Cuál es la nueva presión?</p>', steps: [
           ['Datos', 'V₁ = 12 L · P₁ = 1.5 atm · V₂ = 4 L · P₂ = ?'],
@@ -198,7 +199,7 @@
       ] },
       { id: 'gas-3', title: 'Ley general y gas ideal', mins: 6, goal: 'Resolver problemas con dos estados o con masa del gas.', slides: [
         { k: 'regla', title: '¿Dos estados o uno solo?', html: `<div class="lz-two"><div><b>Dos estados</b> (antes y después)<p class="lz-big">P₁V₁/T₁ = P₂V₂/T₂</p><p class="small">Si pide “en condiciones normales”, el estado 2 es 1 atm y 273 K.</p></div><div><b>Un estado</b> (te dan masa o moles)<p class="lz-big">PV = nRT</p><p class="small">R = 0.082 atm·L/(mol·K), así que P en atm, V en L, T en K.</p></div></div>` },
-        { k: 'ver', title: 'Gas ideal', visual: { type: 'gas', lawId: 'idealMasa', inputs: { P: { value: 735, unit: 'mmHg' }, m: { value: 6804, unit: 'g' }, PM: { value: 28 }, T: { value: 366.7, unit: 'K' } }, unknown: 'V', formula: 'N2' }, html: '<p>Cuando te dan la masa: primero n = m / PM y después PV = nRT.</p>' },
+        { k: 'ver', title: 'Gas ideal', visual: { type: 'gas', lawId: 'idealMasa', inputs: { P: { value: 1.5, unit: 'atm' }, m: { value: 88, unit: 'g' }, PM: { value: 44 }, T: { value: 300, unit: 'K' } }, unknown: 'V', formula: 'CO2' }, html: '<p>Cuando te dan la masa: primero n = m / PM y después PV = nRT.</p>' },
         { k: 'ejemplo', title: 'Problema tipo examen (gas ideal)', problem: '<p>¿Qué volumen ocupan 64 g de O₂ a 27 °C y 2 atm?</p>', steps: [
           ['Datos', 'm = 64 g · PM(O₂) = 32 g/mol · T = 27 + 273 = 300 K · P = 2 atm'],
           ['Moles', 'n = 64 / 32 = <b>2 mol</b>'],

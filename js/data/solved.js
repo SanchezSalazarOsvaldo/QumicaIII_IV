@@ -1,8 +1,8 @@
-/* Ejercicios resueltos tipo examen. Los marcados con "Libro" vienen del cuadernillo de Química III
- * (CECyT 9, Academia de Química, JDB 27-1); los demás siguen el mismo formato.
+/* Ejercicios resueltos tipo examen, con el formato de los cuadernillos del curso
+ * (todos los nombres, completa la ecuación, y problemas con DATOS · FÓRMULA · SUSTITUCIÓN · RESULTADO).
  * try: lo que el alumno escribe antes de ver la solución
  *   { type: 'names', mol }                 escribir TODOS los nombres posibles de una estructura
- *   { type: 'products', rx | products }   escribir el/los productos de una reacción
+ *   { type: 'products' }                   escribir el/los productos de la reacción rx
  *   { type: 'number', value, unit, tol }  resultado numérico
  * steps: [[título, html]] se revelan uno a uno. */
 (function (root) {
@@ -10,127 +10,130 @@
   const L = a => a.map(x => `<div>${x}</div>`).join('');
   const BK = (d, f, s, r) => `<div class="book-sol"><div class="bk-col"><div class="bk-h">Datos</div><div class="bk-b">${L(d)}</div></div><div class="bk-col"><div class="bk-h">Fórmula</div><div class="bk-b">${L(f)}</div></div><div class="bk-col"><div class="bk-h">Sustitución</div><div class="bk-b">${L(s)}</div></div><div class="bk-col"><div class="bk-h">Resultado</div><div class="bk-b">${L(r)}</div></div></div>`;
 
-  // ---------------------------------------------------------------- Ej. 30 y 31: todos los nombres
-  const N30 = [
-    ['o-xileno', 'Los dos grupos son iguales (–CH₃): no hay uno que mande. Están vecinos → orto (1,2). El dimetilbenceno tiene nombre común: xileno.'],
-    ['hidroquinona', 'Dos –OH en posiciones opuestas → para (1,4). Como son iguales se nombra dihidroxibenceno; su nombre común es hidroquinona.'],
-    ['3-metilfenol', '–OH tiene más prioridad que –CH₃ → nombre base fenol y el C del –OH es el 1. El metil queda en 3 (meta). Nombre común: m-cresol.'],
-    ['1-etil-3-yodobenceno', 'Etilo y yodo no dan nombre base (alquilo y halógeno solo son prefijos). Se ordenan alfabéticamente: etil antes que yodo, así que el etil recibe el 1. Posición 1,3 → meta.'],
-    ['ácido 4-aminobenzoico', '–COOH es el grupo de MAYOR prioridad → ácido benzoico (C1). El –NH₂ queda enfrente: 4 o para.'],
-    ['1,2-dibromobenceno', 'Dos Br iguales y vecinos → 1,2 u orto.'],
-    ['4-metilanilina', '–NH₂ gana a –CH₃ → nombre base anilina. El metil está enfrente: 4 o para. Como derivado del benceno: 1-amino-4-metilbenceno.'],
-    ['resorcinol', 'Dos –OH en 1,3 → meta-dihidroxibenceno. Nombre común: resorcinol.'],
-    ['2-metilbenzoato de sodio', 'El –COONa es una sal del ácido benzoico → benzoato de sodio, con el C del –COONa como 1. El metil está al lado: 2 u orto.'],
-    ['m-xileno', 'Dos –CH₃ en 1,3 → meta. Igual que el primero: dimetilbenceno o xileno.']
+  // ---------------------------------------------------------------- benceno: todos los nombres
+  const NOM2 = [
+    ['4-nitrofenol', '–OH está en la tabla de prioridades y –NO₂ no (solo va como prefijo) → nombre base fenol, C1 en el –OH. El nitro queda enfrente: 4 o para.'],
+    ['2-cloroanilina', '–NH₂ da el nombre base anilina; el cloro es solo prefijo. Están vecinos → 2 u orto. Como derivado del benceno: amino y cloro en orden alfabético.'],
+    ['1,2-dihidroxibenceno', 'Dos –OH iguales y vecinos → 1,2 u orto. Nombre común: catecol.'],
+    ['ácido 3-bromobenzoico', '–COOH es el de mayor prioridad → ácido benzoico. El bromo queda en 3: meta.'],
+    ['p-xileno', 'Dos –CH₃ iguales en posiciones opuestas → 1,4 o para. Dimetilbenceno = xileno.'],
+    ['1-bromo-3-clorobenceno', 'Ninguno está en la tabla (los halógenos son solo prefijos). Orden alfabético: bromo antes que cloro, así que el bromo es el 1. Posiciones 1,3 → meta.'],
+    ['4-metilbenzaldehído', '–CHO gana a –CH₃ → benzaldehído (C1). El metil queda enfrente: 4 o para.'],
+    ['1-etil-2-metilbenceno', 'El –CH₃ con el anillo forma el tolueno, así que puede ser nombre base: 2-etiltolueno. También se puede nombrar como benceno con dos prefijos en orden alfabético (etil antes que metil).']
   ];
-  const N31 = [
-    ['4-cloro-2-etilbenzaldehído', '–CHO es el de mayor prioridad → benzaldehído, C1. Se numera hacia el etil para que los localizadores sean los más bajos: 2-etil, 4-cloro. Prefijos en orden alfabético: cloro, etil.'],
-    ['ácido 3-terbutil-5-nitrobenzoico', '–COOH manda: ácido benzoico y su C es el 1. Los otros dos quedan en 3 y 5. Para el orden alfabético el prefijo ter- no cuenta: se lee «butil», que va antes que «nitro», así que el terbutil recibe el 3.'],
-    ['1-fluoro-3-nitro-5-vinilbenceno', 'Ningún grupo está en la tabla de prioridades, así que todos pueden ir como prefijos en orden alfabético: fluor, nitro, vinil (1, 3, 5). Pero benceno + vinilo tiene nombre común, estireno: si lo usas como nombre base, el C del vinilo es el 1 → 3-fluoro-5-nitroestireno.'],
-    ['ácido 2-amino-6-hidroxibencensulfónico', '–SO₃H es el de mayor prioridad de los tres → ácido bencensulfónico, C1. El amino y el hidroxi quedan a los lados (2 y 6); el amino recibe el 2 por orden alfabético.'],
-    ['4-bromo-2-metil-6-yodofenol', '–OH es el de mayor prioridad → fenol (C1). Los vecinos son metil y yodo (2 y 6), y el bromo queda enfrente (4). Como derivado del benceno, todo va como prefijo: 5-bromo-2-hidroxi-1-metil-3-yodobenceno.'],
-    ['2,4,6-trinitrotolueno', '–CH₃ da el nombre base tolueno (C1). Los tres –NO₂ quedan en 2, 4 y 6. Es el famoso explosivo TNT.']
+  const NOM3 = [
+    ['2,4-dinitrofenol', '–OH manda (fenol, C1). Los dos –NO₂ quedan en 2 y 4. Con tres grupos ya no se usan o-, m-, p-.'],
+    ['ácido 3,5-dinitrobenzoico', '–COOH manda (ácido benzoico, C1). Los dos –NO₂ quedan simétricos en 3 y 5.'],
+    ['2-bromo-4-clorotolueno', '–CH₃ da el nombre base tolueno (C1). Se numera hacia el bromo para tener 2 y 4. Prefijos en orden alfabético: bromo, cloro.'],
+    ['4-amino-3-nitrofenol', '–OH tiene más prioridad que –NH₂ → fenol (C1). El amino queda en 4 y el nitro en 3. Como derivado del benceno, todo va como prefijo: 1-amino-4-hidroxi-2-nitrobenceno.'],
+    ['2,4,6-tribromoanilina', '–NH₂ manda (anilina, C1). Los tres bromos quedan en 2, 4 y 6.'],
+    ['3-etil-5-yodobenzaldehído', '–CHO manda (benzaldehído, C1). El etil y el yodo quedan en 3 y 5; el etil recibe el 3 por orden alfabético.']
   ];
-  const EXTRA = { '1-fluoro-3-nitro-5-vinilbenceno': ['1-fluor-3-nitro-5-vinilbenceno', '3-fluoro-5-nitroestireno'], '4-metilanilina': ['p-toluidina'] };
-  const namesItem = (book, n, [mol, why], i) => ({
-    id: `${book}-${i + 1}`, src: `Libro · Ejercicio ${book}`, title: `Escribe todos los nombres posibles (${i + 1})`,
+  const namesItem = (grp, [mol, why], i) => ({
+    id: `nm${grp}-${i + 1}`, src: grp === 2 ? 'Todos los nombres · dos sustituyentes' : 'Todos los nombres · tres o más sustituyentes', title: `Compuesto ${i + 1}`,
     prompt: 'Escribe <b>todos</b> los nombres posibles del compuesto, considerando la tabla de prioridades del benceno.',
-    mols: [mol], try: { type: 'names', mol, extra: EXTRA[mol] || [] },
+    mols: [mol], try: { type: 'names', mol },
     steps: [['Cómo se razona', why]], namesAnswer: true
   });
 
-  // ---------------------------------------------------------------- Ej. 33: completa las ecuaciones
-  const E33 = [
-    { id: '33-1', src: 'Libro · Ejercicio 33', title: 'Etilbenceno + HNO₃',
-      prompt: 'Completa la ecuación. Escribe el nombre de los productos orgánicos (si son dos, sepáralos con «+»).',
-      rx: { id: 'benceno_nitracion', ex: ['etilbenceno'] }, try: { type: 'products' },
+  // ---------------------------------------------------------------- benceno: completa la ecuación
+  const ECU = [
+    { id: 'ec-1', src: 'Completa la ecuación', title: 'Tolueno + Br₂',
+      prompt: 'Completa la ecuación: tolueno + Br₂ con FeBr₃. Escribe el nombre de los productos orgánicos (si son dos, sepáralos con «+»).',
+      rx: { id: 'benceno_halogenacion', ex: ['tolueno'], opts: { X: 'Br' } }, try: { type: 'products' },
       steps: [
-        ['1. ¿Qué reacción es?', 'Reactivo <b>HNO₃</b> con <b>H₂SO₄</b> sobre la flecha → <b>nitración</b>. Entra –NO₂ y sale H₂O (el H del anillo + el OH del ácido).'],
-        ['2. ¿Quién dirige?', 'El etilo (–CH₂CH₃) es un alquilo → director de 1er orden <b>orto-para</b>.'],
-        ['3. Productos', '<b>1-etil-2-nitrobenceno</b> (o-etilnitrobenceno) <b>+ 1-etil-4-nitrobenceno</b> (p-etilnitrobenceno) + H₂O.']] },
-    { id: '33-2', src: 'Libro · Ejercicio 33', title: 'Nitrobenceno + CH₃–Br',
-      prompt: 'Completa la ecuación: nitrobenceno + CH₃–Br con AlCl₃.',
-      rx: { id: 'benceno_friedel', ex: ['nitrobenceno', 'bromometano'] }, try: { type: 'products' },
+        ['1. ¿Qué reacción es?', 'Reactivo <b>Br₂</b> con <b>FeBr₃</b> sobre la flecha → <b>halogenación</b>. Entra –Br y sale HBr.'],
+        ['2. ¿Quién dirige?', 'El –CH₃ es un alquilo → director de 1er orden <b>orto-para</b>.'],
+        ['3. Productos', '<b>2-bromotolueno</b> (o-bromotolueno) <b>+ 4-bromotolueno</b> (p-bromotolueno) + HBr.']] },
+    { id: 'ec-2', src: 'Completa la ecuación', title: 'Benzaldehído + HNO₃',
+      prompt: 'Completa la ecuación: benzaldehído + HNO₃ con H₂SO₄.',
+      rx: { id: 'benceno_nitracion', ex: ['benzaldehído'] }, try: { type: 'products' },
       steps: [
-        ['1. ¿Qué reacción es?', 'Halogenuro de alquilo (CH₃–Br) con <b>AlCl₃</b> sobre la flecha → <b>alquilación de Friedel-Crafts</b>. Entra el –CH₃ y sale HBr.'],
-        ['2. ¿Quién dirige?', 'El –NO₂ es director de 2º orden → <b>meta</b>.'],
-        ['3. Producto', '<b>3-nitrotolueno</b> (m-nitrotolueno) + HBr.'],
-        ['⚠ Error común', 'En el anillo NO se escribe “CH₃–Br”: el bromo sale como HBr y al anillo solo entra el –CH₃.'],
-        ['Dato extra', 'En la práctica, Friedel-Crafts casi no ocurre con nitrobenceno porque el –NO₂ desactiva mucho el anillo. En el examen se espera el producto meta; si te preguntan “¿por qué?”, menciona esto.']] },
-    { id: '33-3', src: 'Libro · Ejercicio 33', title: 'Yodobenceno + H₂SO₄',
-      prompt: 'Completa la ecuación: yodobenceno + H₂SO₄ con SO₃.',
-      rx: { id: 'benceno_sulfonacion', ex: ['yodobenceno'] }, try: { type: 'products' },
+        ['1. ¿Qué reacción es?', '<b>HNO₃</b> con <b>H₂SO₄</b> sobre la flecha → <b>nitración</b>. Entra –NO₂ y sale H₂O (el H del anillo + el OH del ácido).'],
+        ['2. ¿Quién dirige?', 'El –CHO tiene un doble enlace C=O pegado al anillo → director de 2º orden <b>meta</b>.'],
+        ['3. Producto', '<b>3-nitrobenzaldehído</b> (m-nitrobenzaldehído) + H₂O. Es un solo producto porque los meta dan solo uno.']] },
+    { id: 'ec-3', src: 'Completa la ecuación', title: 'Clorobenceno + CH₃–CH₂–Cl',
+      prompt: 'Completa la ecuación: clorobenceno + CH₃–CH₂–Cl con AlCl₃.',
+      rx: { id: 'benceno_friedel', ex: ['clorobenceno', 'cloroetano'] }, try: { type: 'products' },
       steps: [
-        ['1. ¿Qué reacción es?', '<b>H₂SO₄</b> con <b>SO₃</b> sobre la flecha → <b>sulfonación</b>. Entra –SO₃H (el electrófilo es HSO₃⁺) y sale H₂O.'],
-        ['2. ¿Quién dirige?', 'Los halógenos (–I) son directores <b>orto-para</b>.'],
-        ['3. Productos', '<b>ácido 2-yodobencensulfónico + ácido 4-yodobencensulfónico</b> + H₂O. Ojo: el nombre base es el ácido bencensulfónico porque –SO₃H tiene más prioridad que –I.']] },
-    { id: '33-4', src: 'Libro · Ejercicio 33', title: 'Ácido bencensulfónico + I₂',
-      prompt: 'Completa la ecuación: ácido bencensulfónico + I₂ con Fe.',
-      rx: { id: 'benceno_halogenacion', ex: ['ácido bencensulfónico'], opts: { X: 'I' } }, try: { type: 'products' },
+        ['1. ¿Qué reacción es?', 'Halogenuro de alquilo con <b>AlCl₃</b> sobre la flecha → <b>alquilación de Friedel-Crafts</b>. Al anillo entra solo el –CH₂CH₃; el Cl sale como HCl.'],
+        ['2. ¿Quién dirige?', 'El –Cl ya presente es halógeno → <b>orto-para</b>.'],
+        ['3. Productos', '<b>1-cloro-2-etilbenceno + 1-cloro-4-etilbenceno</b> + HCl.'],
+        ['⚠ Error común', 'No escribas “CH₂CH₃–Cl” pegado al anillo: el halógeno del reactivo nunca entra, sale con el H del anillo.']] },
+    { id: 'ec-4', src: 'Completa la ecuación', title: 'Ácido benzoico + Cl₂',
+      prompt: 'Completa la ecuación: ácido benzoico + Cl₂ con Fe.',
+      rx: { id: 'benceno_halogenacion', ex: ['ácido benzoico'], opts: { X: 'Cl' } }, try: { type: 'products' },
       steps: [
-        ['1. ¿Qué reacción es?', '<b>I₂</b> con <b>Fe</b> sobre la flecha (el hierro forma FeI₃) → <b>halogenación</b>. Entra –I y sale HI.'],
-        ['2. ¿Quién dirige?', '–SO₃H es director de 2º orden → <b>meta</b>.'],
-        ['3. Producto', '<b>ácido 3-yodobencensulfónico</b> (ácido m-yodobencensulfónico) + HI.']] }
+        ['1. ¿Qué reacción es?', '<b>Cl₂</b> con <b>Fe</b> sobre la flecha (el hierro forma FeCl₃) → <b>halogenación</b>. Sale HCl.'],
+        ['2. ¿Quién dirige?', '–COOH es director de 2º orden → <b>meta</b>.'],
+        ['3. Producto', '<b>ácido 3-clorobenzoico</b> (ácido m-clorobenzoico) + HCl.']] },
+    { id: 'ec-5', src: 'Completa la ecuación', title: 'Fenol + H₂SO₄',
+      prompt: 'Completa la ecuación: fenol + H₂SO₄ con SO₃.',
+      rx: { id: 'benceno_sulfonacion', ex: ['fenol'] }, try: { type: 'products' },
+      steps: [
+        ['1. ¿Qué reacción es?', '<b>H₂SO₄</b> con <b>SO₃</b> sobre la flecha → <b>sulfonación</b>. Entra –SO₃H y sale H₂O.'],
+        ['2. ¿Quién dirige?', '–OH → <b>orto-para</b> (y además activa mucho el anillo).'],
+        ['3. Productos', '<b>ácido 2-hidroxibencensulfónico + ácido 4-hidroxibencensulfónico</b> + H₂O. El nombre base es el ácido bencensulfónico porque –SO₃H tiene más prioridad que –OH.']] }
   ];
 
-  // ---------------------------------------------------------------- Ej. 38 y 40: gases
+  // ---------------------------------------------------------------- gases
   const G = [
-    { id: '38-1', src: 'Libro · Ejercicio 38', title: 'Compresión a temperatura constante',
-      prompt: 'El volumen y la presión de un gas son 900 mL y 70 cmHg. ¿Cuál será el <b>aumento de presión</b>, en atm y en lb/pulg², necesario para comprimir el gas a 600 mL, permaneciendo constante la temperatura?',
-      visual: { type: 'gas', lawId: 'boyle', inputs: { P1: { value: 70, unit: 'cmHg' }, V1: { value: 900, unit: 'mL' }, V2: { value: 600, unit: 'mL' } }, unknown: 'P2' },
-      try: { type: 'number', value: 0.4605, unit: 'atm (aumento)', tol: 0.02 },
+    { id: 'g-1', src: 'Problemas de gases', title: 'Aumento de presión al comprimir',
+      prompt: 'Un gas ocupa 1.5 L a 60 cmHg. ¿Cuál será el <b>aumento de presión</b>, en atm y en lb/pulg², necesario para comprimirlo hasta 1 L sin cambiar la temperatura?',
+      visual: { type: 'gas', lawId: 'boyle', inputs: { P1: { value: 60, unit: 'cmHg' }, V1: { value: 1.5, unit: 'L' }, V2: { value: 1, unit: 'L' } }, unknown: 'P2' },
+      try: { type: 'number', value: 0.3947, unit: 'atm (aumento)', tol: 0.02 },
       steps: [
-        ['¿Qué ley?', '“Temperatura constante” → <b>Boyle</b>: P₁V₁ = P₂V₂. Como las dos presiones van en cmHg y los dos volúmenes en mL, no hace falta convertir para usar la fórmula.'],
-        ['Solución', BK(['V₁ = 900 mL', 'P₁ = 70 cmHg', 'V₂ = 600 mL', 'P₂ = ?', 'ΔP = ? (atm y lb/pulg²)'], ['P₁V₁ = P₂V₂', 'P₂ = P₁V₁ / V₂', 'ΔP = P₂ – P₁'], ['P₂ = (70 cmHg)(900 mL) / 600 mL', 'ΔP = 105 – 70 = 35 cmHg', '35 cmHg × (1 atm / 76 cmHg)', '0.4605 atm × (14.7 lb/pulg² / 1 atm)'], ['<b>P₂ = 105 cmHg</b>', '<b>ΔP = 0.46 atm</b>', '<b>ΔP = 6.77 lb/pulg²</b>'])],
-        ['⚠ Ojo', 'Te piden el <b>aumento</b> (ΔP), no la presión final. Primero calcula P₂ y luego réstale P₁.']] },
-    { id: '38-2', src: 'Libro · Ejercicio 38', title: 'Tanque de acero que cambia de temperatura',
-      prompt: 'Un tanque de acero de 0.9 galones contiene nitrógeno a 70 °F y 35 pulg Hg. ¿Cuál será la presión del gas, en kg/cm² y en mmHg, si la temperatura cambia a 490.13 R?',
-      visual: { type: 'gas', lawId: 'gaylussac', inputs: { P1: { value: 35, unit: 'inHg' }, T1: { value: 530, unit: 'R' }, T2: { value: 490.13, unit: 'R' } }, unknown: 'P2' },
-      try: { type: 'number', value: 822.1, unit: 'mmHg', tol: 0.01 },
+        ['¿Qué ley?', '“Sin cambiar la temperatura” → <b>Boyle</b>: P₁V₁ = P₂V₂. Las presiones ya están en la misma unidad (cmHg) y los volúmenes también (L).'],
+        ['Solución', BK(['V₁ = 1.5 L', 'P₁ = 60 cmHg', 'V₂ = 1 L', 'P₂ = ?', 'ΔP = ? (atm y lb/pulg²)'], ['P₁V₁ = P₂V₂', 'P₂ = P₁V₁ / V₂', 'ΔP = P₂ – P₁'], ['P₂ = (60 cmHg)(1.5 L) / 1 L', 'ΔP = 90 – 60 = 30 cmHg', '30 cmHg × (1 atm / 76 cmHg)', '0.3947 atm × (14.7 lb/pulg² / 1 atm)'], ['P₂ = 90 cmHg', '<b>ΔP = 0.395 atm</b>', '<b>ΔP = 5.80 lb/pulg²</b>'])],
+        ['⚠ Ojo', 'Piden el <b>aumento</b> (ΔP), no la presión final: primero calcula P₂ y luego réstale P₁.']] },
+    { id: 'g-2', src: 'Problemas de gases', title: 'Cilindro de acero que se calienta',
+      prompt: 'Un cilindro de acero de 2 galones contiene oxígeno a 50 °F y 28 pulg Hg. ¿Cuál será la presión, en mmHg y en kg/cm², si se calienta hasta 600 R?',
+      visual: { type: 'gas', lawId: 'gaylussac', inputs: { P1: { value: 28, unit: 'inHg' }, T1: { value: 510, unit: 'R' }, T2: { value: 600, unit: 'R' } }, unknown: 'P2' },
+      try: { type: 'number', value: 836.7, unit: 'mmHg', tol: 0.01 },
       steps: [
-        ['¿Qué ley?', 'Tanque de acero = volumen constante → <b>Gay-Lussac</b>: P₁/T₁ = P₂/T₂. El dato de 0.9 gal no se usa.'],
-        ['Temperatura absoluta', 'T₁ = 70 °F + 460 = <b>530 R</b>. T₂ ya está en R. (Nota: 490.13 R es MENOR que 530 R: en realidad la temperatura baja, aunque el enunciado diga “aumenta”).'],
-        ['Solución', BK(['V = 0.9 gal (constante)', 'T₁ = 70 °F = 530 R', 'P₁ = 35 pulg Hg', 'T₂ = 490.13 R', 'P₂ = ? (kg/cm² y mmHg)'], ['P₁/T₁ = P₂/T₂', 'P₂ = P₁·T₂ / T₁'], ['P₂ = (35 pulg Hg)(490.13 R) / 530 R', '32.37 pulg Hg × (25.4 mmHg / 1 pulg Hg)', '822.1 mmHg × (1 atm / 760 mmHg) = 1.082 atm', '1.082 atm × (1.033 kg/cm² / 1 atm)'], ['P₂ = 32.37 pulg Hg', '<b>P₂ = 822.1 mmHg</b>', '<b>P₂ = 1.118 kg/cm²</b>'])]] },
-    { id: '38-3', src: 'Libro · Ejercicio 38', title: 'Llevar un gas a condiciones normales',
-      prompt: '¿Qué volumen en litros y en pies³ ocupará una muestra de oxígeno en <b>condiciones normales de temperatura y presión</b>, si 0.550 galones de dicho gas ejercen una presión de 15.12 lb/pulg² a 200 °F?',
-      visual: { type: 'gas', lawId: 'combinada', inputs: { V1: { value: 0.55, unit: 'gal' }, P1: { value: 15.12, unit: 'psi' }, T1: { value: 366.7, unit: 'K' }, P2: { value: 1, unit: 'atm' }, T2: { value: 273, unit: 'K' } }, unknown: 'V2' },
-      try: { type: 'number', value: 1.595, unit: 'L', tol: 0.02 },
+        ['¿Qué ley?', 'Cilindro de acero = volumen constante → <b>Gay-Lussac</b>: P₁/T₁ = P₂/T₂. El dato de 2 gal no se usa.'],
+        ['Temperatura absoluta', 'T₁ = 50 °F + 460 = <b>510 R</b>. T₂ ya está en R, así que no hace falta pasar a K (las dos en la misma escala absoluta).'],
+        ['Solución', BK(['V = 2 gal (constante)', 'T₁ = 50 °F = 510 R', 'P₁ = 28 pulg Hg', 'T₂ = 600 R', 'P₂ = ? (mmHg y kg/cm²)'], ['P₁/T₁ = P₂/T₂', 'P₂ = P₁·T₂ / T₁'], ['P₂ = (28 pulg Hg)(600 R) / 510 R', '32.94 pulg Hg × (25.4 mmHg / 1 pulg Hg)', '836.7 mmHg × (1 atm / 760 mmHg) = 1.101 atm', '1.101 atm × (1.033 kg/cm² / 1 atm)'], ['P₂ = 32.94 pulg Hg', '<b>P₂ = 836.7 mmHg</b>', '<b>P₂ = 1.138 kg/cm²</b>'])]] },
+    { id: 'g-3', src: 'Problemas de gases', title: 'Llevar un gas a condiciones normales',
+      prompt: '¿Qué volumen, en litros y en pies³, ocupará en <b>condiciones normales de temperatura y presión</b> una muestra de nitrógeno que ocupa 0.8 galones a 18 lb/pulg² y 140 °F?',
+      visual: { type: 'gas', lawId: 'combinada', inputs: { V1: { value: 0.8, unit: 'gal' }, P1: { value: 18, unit: 'psi' }, T1: { value: 333.3, unit: 'K' }, P2: { value: 1, unit: 'atm' }, T2: { value: 273, unit: 'K' } }, unknown: 'V2' },
+      try: { type: 'number', value: 3.038, unit: 'L', tol: 0.02 },
       steps: [
         ['¿Qué ley?', 'Cambian P, V y T → <b>ley general</b>. “Condiciones normales” = <b>1 atm y 273 K</b>: ese es el estado 2.'],
-        ['Conversiones', '0.550 gal × 3.785 L/gal = <b>2.082 L</b> · 15.12 lb/pulg² ÷ 14.7 = <b>1.029 atm</b> · 200 °F + 460 = 660 R ÷ 1.8 = <b>366.7 K</b>'],
-        ['Solución', BK(['V₁ = 0.550 gal = 2.082 L', 'P₁ = 15.12 lb/pulg² = 1.029 atm', 'T₁ = 200 °F = 366.7 K', 'P₂ = 1 atm', 'T₂ = 273 K', 'V₂ = ?'], ['P₁V₁/T₁ = P₂V₂/T₂', 'V₂ = P₁V₁T₂ / (T₁P₂)'], ['V₂ = (1.029 atm)(2.082 L)(273 K) / ((366.7 K)(1 atm))', '1.595 L × (1 pie³ / 28.32 L)'], ['<b>V₂ = 1.595 L</b>', '<b>V₂ = 0.0563 pie³</b>'])]] },
-    { id: '40-1', src: 'Libro · Ejercicio 40', title: '¿A qué temperatura?',
-      prompt: 'Un gas ocupa 730 cm³ a 45 °C y 1500 mmHg. ¿A qué temperatura, en °C, se encontrará cuando ocupe 2.4 L y ejerza una presión de 190 cmHg?',
-      visual: { type: 'gas', lawId: 'combinada', inputs: { V1: { value: 730, unit: 'cm³' }, T1: { value: 45, unit: '°C' }, P1: { value: 1500, unit: 'mmHg' }, V2: { value: 2.4, unit: 'L' }, P2: { value: 190, unit: 'cmHg' } }, unknown: 'T2' },
-      try: { type: 'number', value: 1051.3, unit: '°C', tol: 0.01 },
+        ['Conversiones', '0.8 gal × 3.785 L/gal = <b>3.028 L</b> · 18 lb/pulg² ÷ 14.7 = <b>1.225 atm</b> · 140 °F + 460 = 600 R ÷ 1.8 = <b>333.3 K</b>'],
+        ['Solución', BK(['V₁ = 0.8 gal = 3.028 L', 'P₁ = 18 lb/pulg² = 1.225 atm', 'T₁ = 140 °F = 333.3 K', 'P₂ = 1 atm', 'T₂ = 273 K', 'V₂ = ?'], ['P₁V₁/T₁ = P₂V₂/T₂', 'V₂ = P₁V₁T₂ / (T₁P₂)'], ['V₂ = (1.225 atm)(3.028 L)(273 K) / ((333.3 K)(1 atm))', '3.038 L × (1 pie³ / 28.32 L)'], ['<b>V₂ = 3.038 L</b>', '<b>V₂ = 0.107 pie³</b>'])]] },
+    { id: 'g-4', src: 'Problemas de gases', title: '¿A qué temperatura?',
+      prompt: 'Un gas ocupa 500 cm³ a 25 °C y 800 mmHg. ¿A qué temperatura, en °C, ocupará 1.2 L con una presión de 95 cmHg?',
+      visual: { type: 'gas', lawId: 'combinada', inputs: { V1: { value: 500, unit: 'cm³' }, T1: { value: 25, unit: '°C' }, P1: { value: 800, unit: 'mmHg' }, V2: { value: 1.2, unit: 'L' }, P2: { value: 95, unit: 'cmHg' } }, unknown: 'T2' },
+      try: { type: 'number', value: 576.3, unit: '°C', tol: 0.01 },
       steps: [
         ['¿Qué ley?', 'Cambian P, V y T → <b>ley general</b>. Pon cada pareja en la misma unidad: presiones en mmHg y volúmenes en L.'],
-        ['Conversiones', '730 cm³ = <b>0.730 L</b> · 190 cmHg × 10 = <b>1900 mmHg</b> · 45 °C + 273 = <b>318 K</b>'],
-        ['Solución', BK(['V₁ = 730 cm³ = 0.730 L', 'T₁ = 45 °C = 318 K', 'P₁ = 1500 mmHg', 'V₂ = 2.4 L', 'P₂ = 190 cmHg = 1900 mmHg', 'T₂ = ? (°C)'], ['P₁V₁/T₁ = P₂V₂/T₂', 'T₂ = P₂V₂T₁ / (P₁V₁)'], ['T₂ = (1900 mmHg)(2.4 L)(318 K) / ((1500 mmHg)(0.730 L))', 'T₂ = 1324.3 K – 273'], ['T₂ = 1324.3 K', '<b>T₂ = 1051.3 °C</b>'])],
-        ['⚠ Ojo', 'La fórmula da kelvin. Te lo piden en °C: al final réstale 273.']] },
-    { id: '40-2', src: 'Libro · Ejercicio 40', title: 'Volumen a partir de la masa',
-      prompt: '¿Qué volumen ocuparán 15 libras de nitrógeno gaseoso a 200 °F y 735 mmHg?',
-      visual: { type: 'gas', lawId: 'idealMasa', inputs: { m: { value: 6804, unit: 'g' }, PM: { value: 28 }, T: { value: 366.7, unit: 'K' }, P: { value: 735, unit: 'mmHg' } }, unknown: 'V', formula: 'N2' },
-      try: { type: 'number', value: 7555, unit: 'L', tol: 0.015 },
+        ['Conversiones', '500 cm³ = <b>0.5 L</b> · 95 cmHg × 10 = <b>950 mmHg</b> · 25 °C + 273 = <b>298 K</b>'],
+        ['Solución', BK(['V₁ = 500 cm³ = 0.5 L', 'T₁ = 25 °C = 298 K', 'P₁ = 800 mmHg', 'V₂ = 1.2 L', 'P₂ = 95 cmHg = 950 mmHg', 'T₂ = ? (°C)'], ['P₁V₁/T₁ = P₂V₂/T₂', 'T₂ = P₂V₂T₁ / (P₁V₁)'], ['T₂ = (950 mmHg)(1.2 L)(298 K) / ((800 mmHg)(0.5 L))', 'T₂ = 849.3 K – 273'], ['T₂ = 849.3 K', '<b>T₂ = 576.3 °C</b>'])],
+        ['⚠ Ojo', 'La fórmula da kelvin. Si lo piden en °C, al final réstale 273.']] },
+    { id: 'g-5', src: 'Problemas de gases', title: 'Volumen a partir de la masa',
+      prompt: '¿Qué volumen ocuparán 8 libras de dióxido de carbono a 150 °F y 700 mmHg?',
+      visual: { type: 'gas', lawId: 'idealMasa', inputs: { m: { value: 3629, unit: 'g' }, PM: { value: 44 }, T: { value: 338.9, unit: 'K' }, P: { value: 700, unit: 'mmHg' } }, unknown: 'V', formula: 'CO2' },
+      try: { type: 'number', value: 2488, unit: 'L', tol: 0.015 },
       steps: [
-        ['¿Qué ley?', 'Te dan la masa y un solo estado → <b>gas ideal</b>: PV = nRT con n = m/PM. El nitrógeno gaseoso es <b>N₂</b> (PM = 28 g/mol).'],
-        ['Conversiones', '15 lb × 453.6 g/lb = <b>6804 g</b> · 200 °F + 460 = 660 R ÷ 1.8 = <b>366.7 K</b> · 735 mmHg ÷ 760 = <b>0.9671 atm</b>'],
-        ['Solución', BK(['m = 15 lb = 6804 g de N₂', 'PM = 28 g/mol', 'T = 200 °F = 366.7 K', 'P = 735 mmHg = 0.9671 atm', 'R = 0.082 atm·L/(mol·K)', 'V = ?'], ['PV = nRT', 'n = m / PM', 'V = nRT / P'], ['n = 6804 g / 28 g/mol = 243 mol', 'V = (243 mol)(0.082)(366.7 K) / 0.9671 atm'], ['<b>V ≈ 7555 L</b>'])],
-        ['⚠ Por qué a veces sale 7615 L', 'Si redondeas la presión a 0.96 atm el resultado sube a ~7610 L. Usa al menos 3 decimales en las conversiones (0.967 atm) para no perder exactitud.']] }
+        ['¿Qué ley?', 'Te dan la masa y un solo estado → <b>gas ideal</b>: PV = nRT con n = m/PM. CO₂: PM = 12 + 2(16) = <b>44 g/mol</b>.'],
+        ['Conversiones', '8 lb × 453.6 g/lb = <b>3629 g</b> · 150 °F + 460 = 610 R ÷ 1.8 = <b>338.9 K</b> · 700 mmHg ÷ 760 = <b>0.921 atm</b>'],
+        ['Solución', BK(['m = 8 lb = 3629 g de CO₂', 'PM = 44 g/mol', 'T = 150 °F = 338.9 K', 'P = 700 mmHg = 0.921 atm', 'R = 0.082 atm·L/(mol·K)', 'V = ?'], ['PV = nRT', 'n = m / PM', 'V = nRT / P'], ['n = 3629 g / 44 g/mol = 82.47 mol', 'V = (82.47 mol)(0.082)(338.9 K) / 0.921 atm'], ['<b>V ≈ 2488 L</b>'])],
+        ['⚠ Redondeo', 'Usa al menos 3 decimales en las conversiones (0.921 atm, no 0.9): un redondeo brusco cambia el resultado varias decenas de litros.']] }
   ];
 
   // ---------------------------------------------------------------- tipo examen de otros temas
   const OTROS = {
     hidrocarburos: [
-      { id: 'hc-ex-1', src: 'Tipo examen', title: 'Adición de HBr a un alqueno asimétrico', prompt: 'Completa: 2-metil-2-buteno + HBr →', rx: { id: 'hidrohalogenacion', ex: ['2-metil-2-buteno'], opts: { X: 'Br', eq: '1' } }, try: { type: 'products' },
+      { id: 'hc-ex-1', src: 'Hidrocarburos', title: 'Adición de HBr a un alqueno asimétrico', prompt: 'Completa: 2-metil-2-buteno + HBr →', rx: { id: 'hidrohalogenacion', ex: ['2-metil-2-buteno'], opts: { X: 'Br', eq: '1' } }, try: { type: 'products' },
         steps: [['1. ¿Qué reacción es?', 'Alqueno + HBr, sin catalizador → <b>adición (hidrohalogenación)</b>.'], ['2. Markovnikov', 'En el doble enlace C2=C3: el C2 no tiene H y el C3 tiene 1 H. El H va al C3 y el Br al C2.'], ['3. Producto', '<b>2-metil-2-bromobutano</b> (IUPAC actual: 2-bromo-2-metilbutano).']] },
-      { id: 'hc-ex-2', src: 'Tipo examen', title: 'Deshidratación (Saytzeff)', prompt: 'Completa: 2-metil-2-butanol con H₂SO₄ y calor → (alqueno principal)', rx: { id: 'deshidratacion', ex: ['2-metil-2-butanol'] }, try: { type: 'products', main: true },
+      { id: 'hc-ex-2', src: 'Hidrocarburos', title: 'Deshidratación (Saytzeff)', prompt: 'Completa: 2-metil-2-butanol con H₂SO₄ y calor → (alqueno principal)', rx: { id: 'deshidratacion', ex: ['2-metil-2-butanol'] }, try: { type: 'products', main: true },
         steps: [['1. ¿Qué reacción es?', 'Alcohol + H₂SO₄ concentrado + calor → <b>eliminación</b> (sale H₂O).'], ['2. Saytzeff', 'El –OH está en el C2. Sus vecinos: C1 (3 H) y C3 (2 H). Se quita el H del C3, el que tiene menos.'], ['3. Producto', '<b>2-metil-2-buteno</b> (principal) + H₂O. El 2-metil-1-buteno sale en menor cantidad.']] }
     ],
     oxigenados: [
-      { id: 'ox-ex-1', src: 'Tipo examen', title: 'Oxidación de un alcohol secundario', prompt: 'Completa: 3-pentanol + KMnO₄ →', rx: { id: 'oxidacion', ex: ['3-pentanol'] }, try: { type: 'products' },
+      { id: 'ox-ex-1', src: 'Oxigenados', title: 'Oxidación de un alcohol secundario', prompt: 'Completa: 3-pentanol + KMnO₄ →', rx: { id: 'oxidacion', ex: ['3-pentanol'] }, try: { type: 'products' },
         steps: [['1. ¿Qué alcohol es?', 'El C del –OH (C3) está unido a 2 carbonos → <b>secundario</b>.'], ['2. Regla', 'Un alcohol 2° se oxida a <b>cetona</b> y ahí se detiene.'], ['3. Producto', '<b>3-pentanona</b> + H₂O.']] },
-      { id: 'ox-ex-2', src: 'Tipo examen', title: 'Esterificación', prompt: 'Completa: ácido butanoico + etanol (H₂SO₄, Δ) →', rx: { id: 'esterificacion', ex: ['ácido butanoico', 'etanol'] }, try: { type: 'products' },
+      { id: 'ox-ex-2', src: 'Oxigenados', title: 'Esterificación', prompt: 'Completa: ácido butanoico + etanol (H₂SO₄, Δ) →', rx: { id: 'esterificacion', ex: ['ácido butanoico', 'etanol'] }, try: { type: 'products' },
         steps: [['1. ¿Qué reacción es?', 'Ácido + alcohol con H⁺ → <b>esterificación</b> (reversible). Sale H₂O.'], ['2. Nombre', 'butanoico → butanoato; etanol → etilo.'], ['3. Producto', '<b>butanoato de etilo</b> + H₂O (huele a piña).']] }
     ],
     disoluciones: [
@@ -154,7 +157,7 @@
   };
 
   SQ.Solved = {
-    benceno: N30.map((x, i) => namesItem(30, N30.length, x, i)).concat(N31.map((x, i) => namesItem(31, N31.length, x, i)), E33),
+    benceno: NOM2.map((x, i) => namesItem(2, x, i)).concat(NOM3.map((x, i) => namesItem(3, x, i)), ECU),
     gases: G
   };
   Object.keys(OTROS).forEach(k => { SQ.Solved[k] = (SQ.Solved[k] || []).concat(OTROS[k]); });
