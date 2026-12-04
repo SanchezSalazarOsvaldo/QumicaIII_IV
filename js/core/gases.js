@@ -25,6 +25,23 @@
     gL: { base: 'g/L', label: 'Concentración', units: { 'g/L': 1, 'mg/L': 0.001 } }
   };
 
+  /** Nombre con el que se muestra cada unidad (se muestran como lb/pulg² y pie³). */
+  const DISP = { psi: 'lb/pulg²', 'ft³': 'pie³' };
+  const disp = u => DISP[u] || u;
+  /** Factor de conversión de la unidad u a la base (u → base), con las unidades visibles para que se cancelen. */
+  const factorUp = (u, base, f) => f >= 1 ? `(${fmt(f)} ${disp(base)} / 1 ${disp(u)})` : `(1 ${disp(base)} / ${fmt(1 / f)} ${disp(u)})`;
+  /** Factor de conversión de la base a la unidad `to` (base → to). */
+  const factorDown = (to, base, f) => f >= 1 ? `(1 ${disp(to)} / ${fmt(f)} ${disp(base)})` : `(${fmt(1 / f)} ${disp(to)} / 1 ${disp(base)})`;
+
+  /** Presión de vapor del agua (torr) según la temperatura (°C), para gases recogidos sobre agua. */
+  const VAPOR_H2O = [[10, 9.21], [15, 12.79], [18, 15.48], [20, 17.54], [22, 19.83], [24, 22.38], [25, 23.76], [26, 25.21], [27, 26.74], [28, 28.35], [30, 31.82], [32, 35.66], [35, 42.18], [37, 47.07], [40, 55.32]];
+  function vaporPressure(tC) {
+    const hit = VAPOR_H2O.find(r => r[0] === tC);
+    if (hit) return hit[1];
+    for (let i = 1; i < VAPOR_H2O.length; i++) { const a = VAPOR_H2O[i - 1], b = VAPOR_H2O[i]; if (tC > a[0] && tC < b[0]) return +(a[1] + (b[1] - a[1]) * (tC - a[0]) / (b[0] - a[0])).toFixed(2); }
+    return null;
+  }
+
   let exactTemp = false;
   function setExact(v) { exactTemp = !!v; }
   const K0 = () => (exactTemp ? 273.15 : 273);
@@ -86,7 +103,7 @@
     if (f == null) throw new Error(`Unidad no válida: ${u}`);
     const val = v * f;
     const base = UNITS[kind].base;
-    return { value: val, step: u === base ? `${fmt(v)} ${u}` : `${fmt(v)} ${u} × (${fmt(f)} ${base}/${u}) = ${fmt(val)} ${base}` };
+    return { value: val, step: u === base ? `${fmt(v)} ${disp(u)}` : `${fmt(v)} ${disp(u)} × ${factorUp(u, base, f)} = ${fmt(val)} ${disp(base)}` };
   }
   function fromBase(kind, v, u) { if (kind === 'T') return fromKelvin(v, u); return v / UNITS[kind].units[u]; }
   function convert(kind, v, from, to) {
@@ -95,8 +112,8 @@
     const base = UNITS[kind].base;
     const steps = [];
     if (from !== base) steps.push(b.step);
-    if (to !== base) steps.push(`${fmt(b.value)} ${base} ÷ (${fmt(UNITS[kind].units[to])} ${base}/${to}) = ${fmt(out)} ${to}`);
-    if (!steps.length) steps.push(`${fmt(v)} ${from}`);
+    if (to !== base) steps.push(`${fmt(b.value)} ${disp(base)} × ${factorDown(to, base, UNITS[kind].units[to])} = ${fmt(out)} ${disp(to)}`);
+    if (!steps.length) steps.push(`${fmt(v)} ${disp(from)}`);
     return { value: out, steps };
   }
 
@@ -117,7 +134,7 @@
       const b = toBase(kind, +inp.value, inp.unit || UNITS[kind].base);
       if (kind === 'T' && b.value <= 0) throw new Error('La temperatura absoluta debe ser mayor que 0 K.');
       v[k] = b.value;
-      data.push({ key: k, sym: law.vars[k].sym, text: `${law.vars[k].sym} = ${fmt(+inp.value)} ${inp.unit || UNITS[kind].base}`, conv: (inp.unit && inp.unit !== UNITS[kind].base) ? b.step : null });
+      data.push({ key: k, sym: law.vars[k].sym, text: `${law.vars[k].sym} = ${fmt(+inp.value)} ${disp(inp.unit || UNITS[kind].base)}`, conv: (inp.unit && inp.unit !== UNITS[kind].base) ? b.step : null });
     }
     const fn = law.solve[unknown];
     if (!fn) throw new Error('No se puede despejar esa variable');
@@ -135,7 +152,7 @@
       const s = law.vars[k].sym;
       const ph = `\u0001${i}\u0001`;
       expr = expr.split(s).join(ph);
-      placeholders[ph] = `(${fmt(v[k])} ${UNITS[law.vars[k].kind].base})`;
+      placeholders[ph] = `(${fmt(v[k])} ${disp(UNITS[law.vars[k].kind].base)})`;
     });
     Object.keys(placeholders).forEach(ph => { expr = expr.split(ph).join(placeholders[ph]); });
     const steps = [
@@ -144,7 +161,7 @@
       { title: 'Fórmula', lines: [law.eq] },
       { title: 'Despeje', lines: [subst] },
       { title: 'Sustitución', lines: [`${law.vars[unknown].sym} =${expr}`] },
-      { title: 'Resultado', lines: [`${law.vars[unknown].sym} = ${fmt(res)} ${base}` + (outUnit && outUnit !== base ? `  =  ${fmt(out)} ${outUnit}` : '')] }
+      { title: 'Resultado', lines: [`${law.vars[unknown].sym} = ${fmt(res)} ${disp(base)}` + (outUnit && outUnit !== base ? `  =  ${fmt(out)} ${disp(outUnit)}` : '')] }
     ].filter(s => s.lines.length);
     return { value: out, base: res, unit: outUnit || base, steps };
   }
@@ -229,6 +246,6 @@
     { name: 'Acapulco (0 msnm)', mmHg: 760 }, { name: 'Ciudad de México (2 240 msnm)', mmHg: 586 }, { name: 'Toluca (2 660 msnm)', mmHg: 555 }, { name: 'La Rinconada, Perú (5 099 msnm)', mmHg: 416.4 }, { name: 'Cima del Everest (8 849 msnm)', mmHg: 253 }
   ];
 
-  SQ.Gases = { UNITS, LAWS, convert, toBase, fromBase, temperatureAll, toKelvin, fromKelvin, solveLaw, molCalc, fmt, setExact, NA, PLACES, isExact: () => exactTemp };
+  SQ.Gases = { UNITS, LAWS, disp, vaporPressure, VAPOR_H2O, convert, toBase, fromBase, temperatureAll, toKelvin, fromKelvin, solveLaw, molCalc, fmt, setExact, NA, PLACES, isExact: () => exactTemp };
   if (typeof module !== 'undefined' && module.exports) module.exports = SQ;
 })(typeof window !== 'undefined' ? window : globalThis);

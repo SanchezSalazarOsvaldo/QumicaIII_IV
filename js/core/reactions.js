@@ -508,7 +508,9 @@
       reactants: [M(mol), kind === 'alquilacion' ? M(opts.rx) : T(info.reag)], products: prods.map((x, i) => Object.assign(x, { label: prods.length > 1 ? posLabel(x.mol) : '' })).concat([T(byp)]),
       conditions: { above: info.cond, below: kind === 'nitracion' ? '≈50 °C' : '' },
       explanation: ['El benceno no da adiciones como los alquenos (su nube π deslocalizada es muy estable): da SUSTITUCIONES, se cambia un H del anillo.', directorTxt,
-        'Directores de 1er orden (orto-para): –OH, –NH₂, –OR, –R (alquilo), –X (halógenos). De 2º orden (meta): –NO₂, –SO₃H, –COOH, –CHO, –COR, –CN.'] };
+        'Directores de 1er orden (orto-para): –OH, –NH₂, –OR, –R (alquilo), –X (halógenos). De 2º orden (meta): –NO₂, –SO₃H, –COOH, –CHO, –COR, –CN.']
+        .concat(kind === 'alquilacion' && subs.some(x => x.dir === 'meta') ? ['Nota: en un laboratorio real la alquilación de Friedel-Crafts casi no ocurre en anillos con grupos muy desactivantes (–NO₂, –COOH, –CN…), pero en el curso se acepta este tipo de ecuación.'] : [])
+        .concat(kind === 'halogenacion' && opts.X === 'F' ? ['Nota: el flúor es tan reactivo que en la práctica no se usa F₂ directo; en el curso se maneja igual que los otros halógenos (catalizador Fe).'] : []) };
   }
 
   // ===================================================================== catálogo
@@ -531,7 +533,7 @@
     { id: 'hidrolisis_acida', name: 'Hidrólisis ácida de ésteres', family: 'Oxigenados', inputs: ['éster'], fn: r => hidrolisis(r[0], 'acido'), example: 'propanoato de etilo' },
     { id: 'hidrolisis_alcalina', name: 'Hidrólisis alcalina / saponificación', family: 'Oxigenados', inputs: ['éster'], opts: [{ key: 'base', label: 'Base', values: ['NaOH', 'KOH'] }], fn: (r, o) => hidrolisis(r[0], 'alcalina', o.base), example: '2-metilpropanoato de metilo' },
     { id: 'benceno_obtencion', name: 'Obtención de benceno (benzoato de sodio + cal sodada)', family: 'Benceno', inputs: ['sal'], fn: r => descarboxilacion(r[0]), example: 'benzoato de sodio' },
-    { id: 'benceno_halogenacion', name: 'Halogenación del benceno', family: 'Benceno', inputs: ['aromático'], opts: [{ key: 'X', label: 'Halógeno', values: ['Br', 'Cl', 'I'] }], fn: (r, o) => aromaticSubstitution(r[0], 'halogenacion', { X: o.X }), example: 'benceno' },
+    { id: 'benceno_halogenacion', name: 'Halogenación del benceno', family: 'Benceno', inputs: ['aromático'], opts: [{ key: 'X', label: 'Halógeno', values: ['Br', 'Cl', 'I', 'F'] }], fn: (r, o) => aromaticSubstitution(r[0], 'halogenacion', { X: o.X }), example: 'benceno' },
     { id: 'benceno_nitracion', name: 'Nitración del benceno', family: 'Benceno', inputs: ['aromático'], fn: r => aromaticSubstitution(r[0], 'nitracion'), example: 'tolueno' },
     { id: 'benceno_sulfonacion', name: 'Sulfonación del benceno', family: 'Benceno', inputs: ['aromático'], fn: r => aromaticSubstitution(r[0], 'sulfonacion'), example: 'benceno' },
     { id: 'benceno_friedel', name: 'Alquilación de Friedel-Crafts', family: 'Benceno', inputs: ['aromático', 'halogenuro de alquilo'], fn: r => aromaticSubstitution(r[0], 'alquilacion', { rx: r[1] }), example: 'benceno', example2: '2-bromopropano' }

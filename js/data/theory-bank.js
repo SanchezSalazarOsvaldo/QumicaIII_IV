@@ -96,6 +96,13 @@
     ['gases', 'El cero absoluto corresponde a…', '0 K = −273 °C', ['0 °C', '−100 °C', '0 °F'], 'No hay temperaturas por debajo del cero absoluto.'],
     ['gases', 'En la Ciudad de México la presión atmosférica es aproximadamente…', '586 mmHg', ['760 mmHg', '1 000 mmHg', '250 mmHg'], 'A mayor altitud, menor presión atmosférica.'],
     ['gases', 'Las moléculas diatómicas gaseosas a temperatura ambiente son…', 'H₂, N₂, O₂, F₂ y Cl₂', ['He, Ne y Ar', 'CO₂ y H₂O', 'Na y K'], 'Br₂ es líquido y I₂ sólido.'],
+    ['gases', 'La ley de Dalton de las presiones parciales dice que…', 'la presión total de una mezcla de gases es la suma de las presiones parciales de cada gas', ['la presión total es el promedio de las presiones parciales', 'cada gas ejerce la misma presión', 'la presión total es el producto de las presiones parciales'], 'P total = P₁ + P₂ + …'],
+    ['gases', 'Un gas se recoge sobre agua. La presión del gas seco es…', 'la presión total menos la presión de vapor del agua', ['la presión total más la presión de vapor del agua', 'igual a la presión total', 'la presión de vapor del agua'], 'El gas recogido está mezclado con vapor de agua: P gas = P total − P vapor.'],
+    ['gases', 'La presión de vapor del agua a 27 °C (300 K) es aproximadamente…', '26.7 torr', ['760 torr', '2.7 torr', '100 torr'], 'Aumenta con la temperatura: ≈ 17.5 torr a 20 °C y 31.8 torr a 30 °C.'],
+    ['gases', 'En un recipiente rígido a temperatura constante, si la presión de un gas se duplica, el número de moles…', 'se duplica', ['se reduce a la mitad', 'no cambia', 'se cuadruplica'], 'A V y T constantes, P es proporcional a n.'],
+    ['gases', 'Para usar R = 0.082 L·atm/(mol·K) las unidades deben ser…', 'P en atm, V en L, T en K', ['P en mmHg, V en mL, T en °C', 'P en psi, V en gal, T en °F', 'P en kg/cm², V en m³, T en R'], 'Convierte antes de sustituir y al final pasa el resultado a la unidad que pide el problema.'],
+    ['gases', 'Para convertir °F a R se usa…', 'R = °F + 460', ['R = °F − 460', 'R = °F + 273', 'R = 1.8 °F'], 'Y R = 1.8 K.'],
+    ['gases', '1 atm equivale a…', '14.7 lb/pulg² y 1.033 kg/cm²', ['14.7 kg/cm² y 1.033 lb/pulg²', '760 lb/pulg²', '100 lb/pulg² y 10 kg/cm²'], 'También 760 mmHg = 76 cmHg = 29.92 pulg Hg.'],
     // ---------------- disoluciones
     ['disoluciones', 'Una disolución es…', 'una mezcla homogénea de soluto y disolvente', ['una mezcla heterogénea', 'una sustancia pura', 'un compuesto químico'], 'El disolvente está en mayor proporción.'],
     ['disoluciones', 'Una disolución saturada…', 'contiene la máxima cantidad de soluto que puede disolver a esa temperatura', ['tiene muy poco soluto', 'tiene más soluto del que puede disolver de forma estable', 'no tiene disolvente'], 'La sobresaturada es inestable.'],

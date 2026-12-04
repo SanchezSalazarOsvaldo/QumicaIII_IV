@@ -13,7 +13,7 @@
   const setStatus = s => { status = s; emit(); };
   const strip = h => String(h == null ? '' : h).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
   const cap = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
-  const answerText = a => { if (a == null || a === '') return null; if (a.atoms) { try { const r = SQ.Namer.name(a); return a.atoms.length ? cap(r.ok ? r.name : a.formula(), 380) : null; } catch (e) { return 'estructura'; } } return cap(a, 380); };
+  const answerText = a => { if (a == null || a === '') return null; if (Array.isArray(a)) return cap(a.map(x => x || '-').join(', '), 380); if (a.atoms) { try { const r = SQ.Namer.name(a); return a.atoms.length ? cap(r.ok ? r.name : a.formula(), 380) : null; } catch (e) { return 'estructura'; } } return cap(a, 380); };
 
   /** Traduce cualquier error de Supabase a un mensaje claro en español. */
   function errMsg(e) {

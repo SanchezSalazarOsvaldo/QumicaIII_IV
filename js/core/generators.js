@@ -95,7 +95,7 @@
     };
   }
   function choice(question, correct, distractors, explanation, extra = {}) {
-    const opts = shuffle([correct, ...distractors.filter(d => d !== correct)].slice(0, 5)).map(t => ({ text: t }));
+    const opts = shuffle([correct, ...new Set(distractors.filter(d => d !== correct))].slice(0, 5)).map(t => ({ text: t }));
     return Object.assign({ answerType: 'choice', prompt: question, options: opts, check: a => { const ok = a === correct; return { score: ok ? 1 : 0, correct: ok, feedback: ok ? '¡Correcto!' : `Incorrecto. La respuesta es: ${correct}.` }; }, solution: (explanation ? esc(explanation) : '') + (extra.solutionExtra || ''), answer: correct }, extra);
   }
   function retry(fn, n = 25) {
@@ -462,6 +462,125 @@
     { id: 'teoria', label: 'Teoría', fn: () => theoryQ('benceno') }
   ];
 
+  // ------------------------------------------------------------------ BENCENO · completar ecuaciones y relacionar columnas
+  const AROM_POOL = {
+    facil: ['c1ccccc1', 'Cc1ccccc1', 'Oc1ccccc1', 'Clc1ccccc1', 'Brc1ccccc1', '[O-][N+](=O)c1ccccc1', 'OC(=O)c1ccccc1'],
+    medio: ['c1ccccc1', 'Cc1ccccc1', 'Oc1ccccc1', 'Clc1ccccc1', 'Brc1ccccc1', 'Ic1ccccc1', 'Nc1ccccc1', '[O-][N+](=O)c1ccccc1', 'OC(=O)c1ccccc1', 'N#Cc1ccccc1', 'CCc1ccccc1', 'O=Cc1ccccc1', 'OS(=O)(=O)c1ccccc1', 'Fc1ccccc1'],
+    dificil: ['Cc1ccc([N+](=O)[O-])cc1', 'Oc1ccc(Cl)cc1', 'OC(=O)c1cccc([N+](=O)[O-])c1', 'Cc1ccc(Br)cc1', 'Nc1ccc(C)cc1', 'Oc1ccc(C)cc1', 'Clc1ccc(Cl)cc1', 'CCc1ccccc1', 'N#Cc1ccccc1', 'OS(=O)(=O)c1ccccc1']
+  };
+  const FC_HALIDES = ['CCl', 'CBr', 'CI', 'CCCl', 'CCBr', 'CC(C)Cl', 'CC(C)Br', 'CCCCl'];
+  /** Quita el sustituyente que cuelga del átomo `att` (anclado al anillo en `ringAt`) y devuelve la molécula resultante. */
+  function stripSubstituent(m, ringAt, att) {
+    const x = m.clone(); const ring = new Set(x.benzeneRings()[0]);
+    const seen = new Set([att]); const queue = [att];
+    while (queue.length) { const a = queue.shift(); x.neighbors(a).forEach(n => { if (!ring.has(n.atom.id) && !seen.has(n.atom.id)) { seen.add(n.atom.id); queue.push(n.atom.id); } }); }
+    seen.forEach(id => x.removeAtom(id));
+    SQ.Layout.layout(x);
+    return x;
+  }
+  function benzRx(kind, mol, rxMol, X) {
+    const id = { nitracion: 'benceno_nitracion', halogenacion: 'benceno_halogenacion', sulfonacion: 'benceno_sulfonacion', alquilacion: 'benceno_friedel' }[kind];
+    return SQ.Reactions.CATALOG.find(x => x.id === id).fn(kind === 'alquilacion' ? [mol, rxMol] : [mol], { X });
+  }
+  /** Todos los reactivos aromáticos que, con el mismo reactivo, dan alguno de los productos mostrados. */
+  function validReactants(res, kind, rxMol, X) {
+    const prods = res.products.filter(p => p.mol), out = [];
+    prods.forEach(P => {
+      const ring = P.mol.benzeneRings()[0]; const rs = new Set(ring);
+      ring.forEach(r => P.mol.neighbors(r).forEach(n => {
+        if (rs.has(n.atom.id)) return;
+        let c; try { c = stripSubstituent(P.mol, r, n.atom.id); } catch (e) { return; }
+        if (!c.benzeneRings().length) return;
+        let fw; try { fw = benzRx(kind, c, rxMol, X); } catch (e) { return; }
+        if (fw && fw.ok && fw.products.some(q => q.mol && prods.some(p => p.mol.sameAs(q.mol))) && !out.some(o => o.sameAs(c))) out.push(c);
+      }));
+    });
+    return out;
+  }
+  const RX_LABEL = { nitracion: 'nitración', halogenacion: 'halogenación', sulfonacion: 'sulfonación', alquilacion: 'alquilación de Friedel-Crafts' };
+  function benzeneCompleta(level) {
+    const kind = pick(['nitracion', 'halogenacion', 'sulfonacion', 'alquilacion', 'alquilacion']);
+    const X = pick(['Br', 'Cl', 'I', 'F']);
+    const mol = SQ.Smiles.parse(pick(AROM_POOL[level] || AROM_POOL.medio));
+    const rxMol = kind === 'alquilacion' ? SQ.Smiles.parse(pick(FC_HALIDES)) : null;
+    const res = benzRx(kind, mol, rxMol, X);
+    if (!res.ok) throw new Error('sin producto');
+    const arom = res.products.filter(p => p.mol), byIdx = res.products.findIndex(p => p.text);
+    const names = arom.map(p => SQ.Namer.name(p.mol).name);
+    const what = pick(['reactivo', 'producto', 'producto', 'subproducto', kind === 'alquilacion' ? 'halogenuro' : 'reactivo']);
+    const base = { kind: 'completa', title: 'Completa la ecuación', solutionReaction: res };
+    const full = res.reactants.map(r => r.text ? r.text : SQ.Namer.name(r.mol).name).join(' + ') + ' → ' + res.products.map(p => p.text ? p.text : SQ.Namer.name(p.mol).name).join(' + ');
+    const expl = res.explanation.map(esc).join('<br>');
+    if (what === 'producto') {
+      return Object.assign(base, { prompt: `Completa la ecuación de <b>${RX_LABEL[kind]}</b>: escribe el nombre del producto aromático.${arom.length > 1 ? ' Se forman dos (orto y para): puedes escribir uno o ambos separados por «+».' : ''}`, reaction: Object.assign({}, res, { hide: { products: arom.map(p => res.products.indexOf(p)) } }), hide: { products: arom.map(p => res.products.indexOf(p)) }, answerType: 'name', check: nameCheck(arom.map(p => p.mol)), solution: `<b>${esc(names.join(' + '))}</b><br>${expl}`, answer: names[0] });
+    }
+    if (what === 'reactivo' || what === 'halogenuro') {
+      if (what === 'halogenuro') {
+        const hal = rxMol; const nm = SQ.Namer.name(hal).name;
+        return Object.assign(base, { prompt: `Completa la ecuación: ¿qué <b>halogenuro de alquilo</b> reacciona con <b>${esc(SQ.Namer.name(mol).name)}</b> (AlCl₃) para dar ese producto? Escribe su nombre.`, reaction: Object.assign({}, res, { hide: { reactants: [1] } }), hide: { reactants: [1] }, answerType: 'name', check: nameCheck(hal), solution: `<b>${esc(nm)}</b><br>${expl}`, answer: nm });
+      }
+      const valid = validReactants(res, kind, rxMol, X);
+      if (!valid.length) throw new Error('sin reactivo único');
+      const nm = SQ.Namer.name(valid[0]).name;
+      return Object.assign(base, { prompt: `Completa la ecuación de <b>${RX_LABEL[kind]}</b>: escribe el nombre del <b>compuesto aromático</b> que falta.`, reaction: Object.assign({}, res, { hide: { reactants: [0] } }), hide: { reactants: [0] }, answerType: 'name', check: nameCheck(valid), solution: `<b>${esc(valid.map(v => SQ.Namer.name(v).name).join(' o '))}</b><br>${expl}`, answer: nm });
+    }
+    // subproducto
+    const byp = res.products[byIdx].text;
+    const all = ['H2O', 'HCl', 'HBr', 'HI', 'HF', 'H2SO4', 'CO2'];
+    return Object.assign(choice(`Completa la ecuación de <b>${RX_LABEL[kind]}</b>: ¿qué <b>subproducto inorgánico</b> se forma junto con el compuesto aromático?`, SQ.Formula.htmlize(byp), all.filter(x => x !== byp).slice(0, 5).map(x => SQ.Formula.htmlize(x)), '', { solutionExtra: `${expl}<br><b>${full}</b>` }), base, { reaction: Object.assign({}, res, { hide: { products: [byIdx] } }), hide: { products: [byIdx] }, answer: SQ.Formula.htmlize(byp) });
+  }
+
+  /** Mueve un sustituyente a otra posición libre del anillo (isómero de posición) para crear distractores. */
+  function positionIsomer(m) {
+    const x = m.clone(); const ring = x.benzeneRings()[0]; const rs = new Set(ring);
+    const subs = []; ring.forEach(r => x.neighbors(r).forEach(n => { if (!rs.has(n.atom.id)) subs.push({ r, att: n.atom.id, bond: n.bond }); }));
+    const free = ring.filter(r => x.implicitH(x.atom(r)) > 0);
+    if (!subs.length || !free.length) return null;
+    const s = pick(subs), to = pick(free);
+    x.removeBond(s.bond.id); x.addBond(s.att, to, 1);
+    if (x.validate().length) return null;
+    SQ.Layout.layout(x);
+    return x;
+  }
+  function benzeneRelaciona(level) {
+    const n = level === 'facil' ? 5 : level === 'medio' ? 7 : 8;
+    return retry(() => {
+      const items = [];
+      while (items.length < n) {
+        const m = randomBenzene(pick(['facil', 'medio', 'medio', 'dificil']));
+        if (items.some(i => i.mol.sameAs(m))) continue;
+        const r = SQ.Namer.name(m); if (!r.ok || r.name.length > 46) continue;
+        items.push({ mol: m, name: r.name });
+      }
+      const pool = items.map(i => ({ name: i.name, mol: i.mol }));
+      for (let t = 0; t < 80 && pool.length < n + Math.max(4, Math.round(n * 0.9)); t++) {
+        const src = pick(items); const m = chance(0.65) ? positionIsomer(src.mol) : randomBenzene('medio');
+        if (!m) continue;
+        const r = SQ.Namer.name(m); if (!r.ok || r.name.length > 46) continue;
+        if (pool.some(p => p.name === r.name || p.mol.sameAs(m))) continue;
+        pool.push({ name: r.name, mol: m });
+      }
+      if (pool.length < n + 3) return null;
+      const shuffled = shuffle(pool);
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+      const options = shuffled.map((p, i) => ({ letter: letters[i], text: p.name }));
+      const keyOf = it => options.find(o => o.text === it.name).letter;
+      const key = items.map(keyOf);
+      const check = ans => {
+        const a = Array.isArray(ans) ? ans : [];
+        const ok = key.filter((k, i) => (a[i] || '') === k).length;
+        const wrong = key.map((k, i) => (a[i] || '') === k ? null : `${i + 1}) ${k} = ${options.find(o => o.letter === k).text}`).filter(Boolean);
+        return { score: ok / key.length, correct: ok === key.length, feedback: ok === key.length ? '¡Correcto! Relacionaste todas las estructuras.' : `Acertaste ${ok} de ${key.length}. Corrige: ${wrong.join(' · ')}.` };
+      };
+      return { kind: 'relaciona', title: 'Relaciona las columnas', prompt: 'Relaciona cada estructura con su nombre. Anota dentro del paréntesis la <b>letra</b> que corresponde a la respuesta correcta (sobran nombres).', answerType: 'match', items: items.map(i => ({ mol: i.mol })), options, answer: key, check, solution: items.map((it, i) => `${i + 1}) <b>${key[i]}</b> — ${esc(it.name)}`).join('<br>') };
+    }, 12);
+  }
+
+  GEN.benceno.splice(GEN.benceno.length - 1, 0,
+    { id: 'completa', label: 'Completa la ecuación', fn: (lv) => retry(() => benzeneCompleta(lv), 40) },
+    { id: 'relaciona', label: 'Relaciona estructuras y nombres', fn: (lv) => benzeneRelaciona(lv) }
+  );
+
   function runRx(id, names, opts) { return SQ.Reactions.CATALOG.find(x => x.id === id).fn(names.map(n => SQ.Parser.parse(n).mol), opts || {}); }
 
   GEN.isomeria = [
@@ -495,7 +614,7 @@
     const visual = Object.assign({ type: SQ.Gases.LAWS[lawId] ? 'gas' : 'solution', lawId, inputs, unknown, unit: outUnit }, extra.visual || {});
     return Object.assign({ visual, kind: lawId, title: title || law.name, prompt: ctxText, answerType: 'number', unit: outUnit || res.unit, check: numericCheck(res.value, { tol: extra.tol || 0.02, unit: outUnit || res.unit }), solution: bookSolution(res.steps), answer: res.value }, extra.more || {});
   }
-  /** Solución con el formato del cuaderno: DATOS | FÓRMULA | SUSTITUCIÓN | RESULTADO.
+  /** Solución con el formato DATOS | FÓRMULA | SUSTITUCIÓN | RESULTADO.
    *  steps: [{title, lines[]}] con títulos Datos, Conversión de unidades, Fórmula, Despeje, Sustitución, Resultado. */
   function bookSolution(steps, opts = {}) {
     const get = t => (steps.find(s => s.title === t) || { lines: [] }).lines;
@@ -568,6 +687,183 @@
     } },
     { id: 'teoria', label: 'Teoría', fn: () => theoryQ('gases') }
   ];
+
+  // ------------------------------------------------------------------ GASES · problemas con unidades mezcladas (análisis dimensional)
+  const ul = u => SQ.Gases.disp(u);
+  const MIX_P = ['atm', 'mmHg', 'torr', 'cmHg', 'psi', 'kg/cm²'];
+  const MIX_V = ['L', 'dm³', 'cm³', 'gal', 'ft³'];
+  const MIX_T = ['°C', '°F', 'K', 'R'];
+  const tempShow = (t, u) => `${t} ${u}`;
+  /** Valor "bonito" de una magnitud en la unidad pedida, a partir de un valor base. */
+  function nice(kind, base, unit) {
+    const v = SQ.Gases.fromBase(kind, base, unit);
+    const d = Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : Math.abs(v) >= 1 ? 2 : 3;
+    return +v.toFixed(d);
+  }
+  function randTemp(unit) { // temperatura razonable (K entre 230 y 420) expresada en la unidad pedida
+    const K = rnd(230, 420);
+    return Math.round(SQ.Gases.fromKelvin(K, unit));
+  }
+  function absK(t, u) { return SQ.Gases.toKelvin(t, u).value; }
+  const PRESS_RANGE = { atm: [0.4, 3], mmHg: [300, 2200], torr: [300, 2200], cmHg: [30, 220], psi: [6, 45], 'kg/cm²': [0.4, 3] };
+  function randPress(unit) { const [a, b] = PRESS_RANGE[unit]; const dec = unit === 'atm' || unit === 'kg/cm²' ? 2 : unit === 'psi' || unit === 'cmHg' ? 1 : 0; return r2(a, b, dec); }
+  const VOL_RANGE = { L: [2, 60], 'dm³': [1, 40], 'cm³': [300, 3000], gal: [0.5, 30], 'ft³': [0.2, 3] };
+  function randVol(unit) { const [a, b] = VOL_RANGE[unit]; return unit === 'cm³' ? rnd(a, b) : r2(a, b, unit === 'gal' || unit === 'ft³' ? 2 : 1); }
+  function randMass(unit) { return unit === 'lb' ? r2(0.02, 1.2, 2) : unit === 'kg' ? r2(0.05, 2, 2) : r2(2, 80, 1); }
+  /** Muestra la ecuación P·V = (m/PM)·R·T con unidades mezcladas y pide la incógnita con el formato DATOS/FÓRMULA/SUSTITUCIÓN/RESULTADO. */
+  function idealMixto(unknown, data, outUnit, prompt, title, formula) {
+    const inputs = {};
+    Object.keys(data).forEach(k => { inputs[k] = data[k]; });
+    const res = SQ.Gases.solveLaw(SQ.Gases.LAWS.idealMasa, inputs, unknown, outUnit);
+    const tol = unknown === 'T' ? { abs: 1.5, tol: 0.004 } : { tol: 0.02 };
+    return { visual: Object.assign({ type: 'gas', lawId: 'idealMasa', inputs, unknown, unit: outUnit }, formula ? { formula } : {}), kind: 'dimensional', title, prompt, answerType: 'number', unit: ul(outUnit), check: numericCheck(res.value, Object.assign({ unit: ul(outUnit) }, tol)), solution: bookSolution(res.steps), answer: res.value, solutionValue: res.value };
+  }
+  const HYDROCARBONS = [['CH4', 'metano'], ['C2H6', 'etano'], ['C3H8', 'propano'], ['C4H10', 'butano'], ['C2H4', 'eteno'], ['C3H6', 'propeno'], ['C2H2', 'etino'], ['C3H4', 'propino']];
+  const NAMED_GASES = [['CH4', 'metano'], ['CO2', 'dióxido de carbono'], ['O2', 'oxígeno'], ['N2', 'nitrógeno'], ['H2', 'hidrógeno'], ['NH3', 'amoniaco'], ['He', 'helio'], ['Ne', 'neón'], ['Ar', 'argón'], ['SO2', 'dióxido de azufre'], ['C3H8', 'propano'], ['Cl2', 'cloro'], ['H2S', 'sulfuro de hidrógeno'], ['CO', 'monóxido de carbono'], ['NO', 'monóxido de nitrógeno'], ['C2H6', 'etano']];
+
+  const MIXTOS = [
+    // 1 · temperatura de una masa de gas en un recipiente (ej. 41.1 y 43.1)
+    () => {
+      const [f, n] = pick(NAMED_GASES.filter(g => !['He', 'H2'].includes(g[0]))); const PM = +SQ.Formula.molarMass(f).value.toFixed(2);
+      const mu = pick(['g', 'g', 'lb']), vu = pick(['ft³', 'gal', 'dm³', 'L']), pu = pick(['kg/cm²', 'psi', 'torr', 'cmHg', 'atm']), tu = pick(['R', 'K', '°C', '°F']);
+      const T = randTemp(tu); const Tk = absK(T, tu);
+      const m = randMass(mu), V = randVol(vu);
+      // presión que da una temperatura razonable
+      const mg = SQ.Gases.toBase('m', m, mu).value, VL = SQ.Gases.toBase('V', V, vu).value;
+      const Patm = mg / PM * 0.082 * Tk / VL; const P = nice('P', Patm, pu);
+      if (!(Patm > 0.2 && Patm < 8)) throw new Error('presión fuera de rango');
+      return idealMixto('T', { m: { value: m, unit: mu }, PM: { value: PM }, V: { value: V, unit: vu }, P: { value: P, unit: pu } }, tu, `¿Cuál será la temperatura, en <b>${tu}</b>, de <b>${m} ${mu} de ${fh(f)}</b> (${n}) contenidos en un recipiente de <b>${V} ${ul(vu)}</b> a una presión de <b>${P} ${ul(pu)}</b>?`, 'Temperatura de un gas (unidades mezcladas)', f);
+    },
+    // 2 · masa molar de una sustancia gaseosa (ej. 41.2)
+    () => {
+      const mu = pick(['lb', 'g', 'kg']), vu = pick(['gal', 'ft³', 'L', 'dm³']), pu = pick(['psi', 'kg/cm²', 'cmHg', 'torr', 'atm']), tu = pick(['°F', '°C', 'R', 'K']);
+      const m = randMass(mu), V = randVol(vu), P = randPress(pu), T = randTemp(tu);
+      return idealMixto('PM', { m: { value: m, unit: mu }, V: { value: V, unit: vu }, P: { value: P, unit: pu }, T: { value: T, unit: tu } }, 'g/mol', `Calcula la <b>masa molar</b> de <b>${m} ${mu}</b> de una sustancia gaseosa cuyo volumen es de <b>${V} ${ul(vu)}</b> a una presión de <b>${P} ${ul(pu)}</b> y <b>${tempShow(T, tu)}</b>.`, 'Masa molar de una sustancia gaseosa');
+    },
+    // 3 · presión en kg/cm², psi, etc. (ej. 42.3)
+    () => {
+      const mu = pick(['lb', 'g']), vu = pick(['dm³', 'L', 'gal', 'cm³']), tu = pick(['°F', '°C', 'R']), pu = pick(['kg/cm²', 'psi', 'atm', 'mmHg']);
+      const PM = +(rnd(20, 130) + Math.random()).toFixed(1);
+      const m = randMass(mu), V = randVol(vu), T = randTemp(tu);
+      const mg = SQ.Gases.toBase('m', m, mu).value, VL = SQ.Gases.toBase('V', V, vu).value;
+      const Patm = mg / PM * 0.082 * absK(T, tu) / VL;
+      if (!(Patm > 0.05 && Patm < 40)) throw new Error('fuera de rango');
+      return idealMixto('P', { m: { value: m, unit: mu }, PM: { value: PM }, V: { value: V, unit: vu }, T: { value: T, unit: tu } }, pu, `<b>${m} ${mu}</b> de un gas están contenidos en un recipiente de <b>${V} ${ul(vu)}</b> a <b>${tempShow(T, tu)}</b>. Si el gas tiene una masa molecular de <b>${PM} g/mol</b>, ¿cuál será la presión, en <b>${ul(pu)}</b>, a la que está sometido el gas?`, 'Presión de un gas (unidades mezcladas)');
+    },
+    // 4 · volumen de una masa de gas (ej. 40.2)
+    () => {
+      const [f, n] = pick(NAMED_GASES.filter(g => !['He', 'H2', 'Ne'].includes(g[0]))); const PM = +SQ.Formula.molarMass(f).value.toFixed(2);
+      const mu = pick(['lb', 'kg', 'g']), pu = pick(['mmHg', 'torr', 'psi', 'cmHg', 'kg/cm²']), tu = pick(['°F', '°C', 'R', 'K']), vu = pick(['L', 'ft³', 'gal', 'm³']);
+      const m = randMass(mu), P = randPress(pu), T = randTemp(tu);
+      return idealMixto('V', { m: { value: m, unit: mu }, PM: { value: PM }, P: { value: P, unit: pu }, T: { value: T, unit: tu } }, vu, `¿Qué volumen, en <b>${ul(vu)}</b>, ocuparán <b>${m} ${mu}</b> de <b>${fh(f)}</b> (${n}) gaseoso a <b>${tempShow(T, tu)}</b> y <b>${P} ${ul(pu)}</b>?`, 'Volumen de un gas (unidades mezcladas)', f);
+    },
+    // 5 · masa que ocupa cierto volumen (ej. 40.3)
+    () => {
+      const [f, n] = pick(NAMED_GASES.filter(g => !['He', 'H2', 'Ne'].includes(g[0]))); const PM = +SQ.Formula.molarMass(f).value.toFixed(2);
+      const vu = pick(['ft³', 'gal', 'L', 'dm³']), pu = pick(['kg/cm²', 'psi', 'mmHg', 'atm']), tu = pick(['°F', '°C', 'R']), mu = pick(['lb', 'g', 'kg']);
+      const V = randVol(vu), P = randPress(pu), T = randTemp(tu);
+      return idealMixto('m', { V: { value: V, unit: vu }, P: { value: P, unit: pu }, T: { value: T, unit: tu }, PM: { value: PM } }, mu, `<b>${V} ${ul(vu)}</b> de <b>${fh(f)}</b> (${n}) se encuentran a <b>${tempShow(T, tu)}</b> y <b>${P} ${ul(pu)}</b>. Calcula la masa, en <b>${mu === 'lb' ? 'libras' : mu}</b>, que presenta.`, 'Masa de un gas (unidades mezcladas)', f);
+    },
+    // 6 · densidad en g/L con unidades mezcladas (ej. 42.2)
+    () => {
+      const [f, n] = pick(NAMED_GASES); const PM = +SQ.Formula.molarMass(f).value.toFixed(2);
+      const pu = pick(['torr', 'mmHg', 'psi', 'kg/cm²', 'cmHg']), tu = pick(['R', '°F', '°C', 'K']);
+      const P = randPress(pu), T = randTemp(tu);
+      const res = SQ.Gases.solveLaw(SQ.Gases.LAWS.densidad, { P: { value: P, unit: pu }, PM: { value: PM }, T: { value: T, unit: tu } }, 'd', 'g/L');
+      return { visual: { type: 'gas', lawId: 'densidad', inputs: { P: { value: P, unit: pu }, PM: { value: PM }, T: { value: T, unit: tu } }, unknown: 'd', unit: 'g/L', formula: f }, kind: 'dimensional', title: 'Densidad de un gas (unidades mezcladas)', prompt: `¿Cuál será la densidad del <b>${fh(f)}</b> (${n}), en g/L, a <b>${P} ${ul(pu)}</b> y <b>${tempShow(T, tu)}</b>?`, answerType: 'number', unit: 'g/L', check: numericCheck(res.value, { tol: 0.02, unit: 'g/L' }), solution: bookSolution(res.steps), answer: res.value };
+    }
+  ];
+
+  /** Pasos de una solución a mano (cuando no se puede usar solveLaw directamente). */
+  function manualSteps(datos, formulas, sust, result, conv = []) {
+    const steps = [{ title: 'Datos', lines: datos }, { title: 'Conversión de unidades', lines: conv }, { title: 'Fórmula', lines: formulas }, { title: 'Sustitución', lines: sust }, { title: 'Resultado', lines: result }].filter(x => x.lines.length);
+    return bookSolution(steps);
+  }
+
+  GEN.gases.splice(GEN.gases.length - 1, 0,
+    { id: 'dimensional', label: 'Problemas con unidades mezcladas', fn: () => retry(() => pick(MIXTOS)(), 30) },
+    { id: 'gaylussac2', label: 'Gay-Lussac con unidades mezcladas', fn: () => {
+      const pu = pick(['mmHg', 'psi', 'kg/cm²', 'cmHg', 'atm', 'torr']), pu2 = chance(0.5) ? pu : pick(['psi', 'atm', 'mmHg', 'kg/cm²', 'cmHg']);
+      const t1u = pick(['°C', '°F', 'R', 'K']), t2u = pick(['°C', '°F', 'R', 'K']);
+      const T1 = randTemp(t1u), T2 = randTemp(t2u); const P1 = randPress(pu);
+      const variant = pick(['P2', 'P2', 'T2', 'T1']);
+      const inputs = { P1: { value: P1, unit: pu }, T1: { value: T1, unit: t1u }, P2: { value: randPress(pu2), unit: pu2 }, T2: { value: T2, unit: t2u } };
+      if (variant === 'P2') { delete inputs.P2; return lawExercise('gaylussac', `La presión de un gas en un recipiente cerrado es de <b>${P1} ${ul(pu)}</b> a <b>${tempShow(T1, t1u)}</b>. Si el volumen no cambia, ¿cuál es la presión, en <b>${ul(pu2)}</b>, si se lleva a <b>${tempShow(T2, t2u)}</b>?`, inputs, 'P2', pu2, 'Gay-Lussac (unidades mezcladas)', { tol: 0.02, solveExtra: {}, more: { kind: 'gaylussac2' } }); }
+      if (variant === 'T2') { delete inputs.T2; const out = pick(['°F', '°C', 'R', 'K']); return lawExercise('gaylussac', `Una sustancia gaseosa se encuentra a <b>${tempShow(T1, t1u)}</b> y <b>${P1} ${ul(pu)}</b>. Si se calienta a volumen constante hasta que su presión llega a <b>${inputs.P2.value} ${ul(pu2)}</b>, ¿cuál será la temperatura final, en <b>${out}</b>?`, inputs, 'T2', out, 'Gay-Lussac (temperatura final)', { tol: 0.004, more: { kind: 'gaylussac2' } }); }
+      delete inputs.T1; const out = pick(['°C', '°F', 'R']);
+      return lawExercise('gaylussac', `Un reactor trabaja a <b>${P1} ${ul(pu)}</b>. Al llevarlo a <b>${tempShow(T2, t2u)}</b> la presión es de <b>${inputs.P2.value} ${ul(pu2)}</b> (el volumen es constante). ¿A qué temperatura, en <b>${out}</b>, trabajaba inicialmente?`, inputs, 'T1', out, 'Gay-Lussac (temperatura inicial)', { tol: 0.004, more: { kind: 'gaylussac2' } });
+    } },
+    { id: 'combinada2', label: 'Ley combinada con unidades mezcladas', fn: () => {
+      const vu = pick(['cm³', 'L', 'gal', 'ft³']), vu2 = pick(['L', 'cm³', 'ft³', 'gal']), pu = pick(['mmHg', 'cmHg', 'atm', 'psi']), pu2 = pick(['cmHg', 'mmHg', 'atm', 'psi']);
+      const t1u = pick(['°C', '°F']), t2u = pick(['°C', '°F', 'K']);
+      const V1 = randVol(vu), P1 = randPress(pu), T1 = randTemp(t1u), V2 = randVol(vu2), P2 = randPress(pu2);
+      const out = pick(['°C', '°F', 'K', 'R']);
+      const inputs = { V1: { value: V1, unit: vu }, P1: { value: P1, unit: pu }, T1: { value: T1, unit: t1u }, V2: { value: V2, unit: vu2 }, P2: { value: P2, unit: pu2 } };
+      return lawExercise('combinada', `Un gas ocupa un volumen de <b>${V1} ${ul(vu)}</b> a <b>${tempShow(T1, t1u)}</b> y <b>${P1} ${ul(pu)}</b>. ¿A qué temperatura, en <b>${out}</b>, se encontrará dicho gas cuando ocupe <b>${V2} ${ul(vu2)}</b> y ejerza una presión de <b>${P2} ${ul(pu2)}</b>?`, inputs, 'T2', out, 'Ley combinada (temperatura final)', { tol: 0.004, more: { kind: 'combinada2' } });
+    } },
+    { id: 'dalton', label: 'Gas recogido sobre agua (Dalton)', fn: () => {
+      const RX = [
+        { r: 'Mg', pm: 24.3, name: 'magnesio', eq: 'Mg + 2 HCl → MgCl₂ + H₂', ratio: 1 },
+        { r: 'Zn', pm: 65.4, name: 'zinc', eq: 'Zn + 2 HCl → ZnCl₂ + H₂', ratio: 1 },
+        { r: 'Al', pm: 27, name: 'aluminio', eq: '2 Al + 6 HCl → 2 AlCl₃ + 3 H₂', ratio: 1.5 },
+        { r: 'Fe', pm: 55.8, name: 'hierro', eq: 'Fe + 2 HCl → FeCl₂ + H₂', ratio: 1 },
+        { r: 'Ca', pm: 40.1, name: 'calcio', eq: 'Ca + 2 H₂O → Ca(OH)₂ + H₂', ratio: 1, acid: 'agua' }
+      ];
+      const x = pick(RX); const gas = x.acid === 'agua' ? 'agua' : 'ácido clorhídrico';
+      const m = r2(0.8, 6, 1), TC = pick([15, 18, 20, 22, 24, 25, 26, 27, 28, 30]); const Pu = pick(['torr', 'mmHg']); const Pt = rnd(560, 770);
+      const Pv = SQ.Gases.vaporPressure(TC);
+      const askK = chance(0.4); const Tshow = askK ? `${TC + 273} K` : `${TC} °C`;
+      const nMetal = m / x.pm, nH2 = nMetal * x.ratio, PH2 = Pt - Pv, PH2atm = PH2 / 760;
+      const V = nH2 * 0.082 * (TC + 273) / PH2atm;
+      const solution = manualSteps(
+        [`m(${x.r}) = ${m} g`, `PA(${x.r}) = ${x.pm} g/mol`, `P total = ${Pt} torr`, `P vapor H₂O (${TC} °C) = ${fmt(Pv)} torr`, `T = ${TC} °C = ${TC + 273} K`, 'V(H₂) = ?'],
+        [x.eq, 'n(H₂) = n(metal) · (mol H₂ / mol metal)', 'P(H₂) = P total − P vapor H₂O', 'V = n·R·T / P(H₂)'],
+        [`n(${x.r}) = ${m} g / ${x.pm} g/mol = ${fmt(nMetal)} mol${x.ratio !== 1 ? ` → n(H₂) = ${fmt(nMetal)} × ${x.ratio} = ${fmt(nH2)} mol` : ' = n(H₂)'}`, `P(H₂) = ${Pt} − ${fmt(Pv)} = ${fmt(PH2)} torr × (1 atm / 760 torr) = ${fmt(PH2atm)} atm`, `V = (${fmt(nH2)} mol)(0.082 L·atm/mol·K)(${TC + 273} K) / (${fmt(PH2atm)} atm)`],
+        [`<b>V = ${fmt(V)} L</b>`]);
+      return { visual: { type: 'topic', topic: 'gases' }, kind: 'dalton', title: 'Gas recogido sobre agua (ley de Dalton)', prompt: `Al hacer reaccionar <b>${m} g de ${x.name}</b> con ${gas} se recolectó hidrógeno por <b>desplazamiento de agua</b>. ¿Cuál deberá ser el volumen (en L) del gas recolectado cuando se registra una presión de <b>${Pt} ${Pu}</b> y una temperatura del agua de <b>${Tshow}</b>? (Presión de vapor del agua a ${TC} °C: <b>${fmt(Pv)} torr</b>.)`, answerType: 'number', unit: 'L', check: numericCheck(V, { tol: 0.025, unit: 'L' }), solution: solution + `<p class="small muted">El gas recogido sobre agua es una mezcla de H₂ y vapor de agua: <b>P total = P(H₂) + P(vapor)</b> (Dalton).</p>`, answer: V };
+    } },
+    { id: 'desconocido', label: 'Identifica el gas desconocido', fn: () => {
+      const variant = pick(['hidrocarburo', 'comparacion']);
+      if (variant === 'hidrocarburo') {
+        const [f, n] = pick(HYDROCARBONS); const PM = SQ.Formula.molarMass(f).value;
+        const mu = pick(['lb', 'g']), vu = pick(['gal', 'L', 'ft³']), pu = pick(['psi', 'kg/cm²', 'atm', 'mmHg']), tu = pick(['°F', '°C', 'R']);
+        const m = mu === 'lb' ? r2(0.05, 0.6, 2) : r2(8, 120, 1); const T = randTemp(tu); const Tk = absK(T, tu);
+        const mg = SQ.Gases.toBase('m', m, mu).value;
+        // elegimos V y calculamos la presión (redondeada) que da exactamente el PM del hidrocarburo
+        const V = randVol(vu); const VL = SQ.Gases.toBase('V', V, vu).value;
+        const Patm = mg / PM * 0.082 * Tk / VL; const P = nice('P', Patm, pu);
+        if (!(Patm > 0.2 && Patm < 15)) throw new Error('fuera de rango');
+        const res = SQ.Gases.solveLaw(SQ.Gases.LAWS.idealMasa, { m: { value: m, unit: mu }, V: { value: V, unit: vu }, P: { value: P, unit: pu }, T: { value: T, unit: tu } }, 'PM', 'g/mol');
+        // el PM obtenido debe señalar sin duda a un solo hidrocarburo
+        const near = HYDROCARBONS.map(h => [h, Math.abs(SQ.Formula.molarMass(h[0]).value - res.value)]).sort((a, b) => a[1] - b[1]);
+        if (near[0][0][0] !== f || near[1][1] - near[0][1] < 1.5) throw new Error('ambiguo');
+        const target = SQ.Smiles.parse({ CH4: 'C', C2H6: 'CC', C3H8: 'CCC', C4H10: 'CCCC', C2H4: 'C=C', C3H6: 'C=CC', C2H2: 'C#C', C3H4: 'C#CC' }[f]);
+        const solution = bookSolution(res.steps) + `<p>Con PM ≈ <b>${fmt(res.value)} g/mol</b> el hidrocarburo más cercano es <b>${n}</b> (${fh(f)}, PM = ${fmt(PM)} g/mol).</p>`;
+        return { visual: { type: 'gas', lawId: 'idealMasa', inputs: { m: { value: m, unit: mu }, V: { value: V, unit: vu }, P: { value: P, unit: pu }, T: { value: T, unit: tu } }, unknown: 'PM', unit: 'g/mol' }, kind: 'desconocido', title: 'Hidrocarburo desconocido', prompt: `Determina el <b>nombre</b> de un hidrocarburo desconocido (alcano, alqueno o alquino de hasta 4 carbonos) si <b>${m} ${mu}</b> de este ocupan un volumen de <b>${V} ${ul(vu)}</b> cuando se encuentra a <b>${P} ${ul(pu)}</b> y <b>${tempShow(T, tu)}</b>.`, answerType: 'name', check: nameCheck(target), solution, answer: n };
+      }
+      // comparación: mismo recipiente y misma temperatura, la presión se duplica o triplica
+      const [f1, n1] = pick([['N2', 'nitrógeno'], ['O2', 'oxígeno'], ['CH4', 'metano'], ['CO2', 'dióxido de carbono'], ['Ar', 'argón']]);
+      const cand = NAMED_GASES.filter(g => g[0] !== f1); const [f2, n2] = pick(cand);
+      const k = pick([2, 2, 3, 1.5]);
+      const PM1 = SQ.Formula.molarMass(f1).value, PM2 = SQ.Formula.molarMass(f2).value;
+      const V = rnd(2, 12), tu = pick(['°F', '°C', 'K']), T = randTemp(tu);
+      const m1 = r2(2, 14, 1); const n1mol = m1 / PM1; const m2 = +(k * n1mol * PM2).toFixed(3);
+      const Patm = n1mol * 0.082 * absK(T, tu) / V;
+      const pu = pick(['psi', 'atm', 'mmHg']); const P1 = nice('P', Patm, pu);
+      // identificación inequívoca por PM
+      const PMx = m2 / (k * n1mol); const near = NAMED_GASES.map(g => [g, Math.abs(SQ.Formula.molarMass(g[0]).value - PMx)]).sort((a, b) => a[1] - b[1]);
+      if (near[0][0][0] !== f2 || near[1][1] - near[0][1] < 1) throw new Error('ambiguo');
+      const choicesTxt = near.slice(0, 4).map(x => `${x[0][1]} (${x[0][0]})`);
+      const right = `${n2} (${f2})`;
+      const solution = manualSteps(
+        [`V = ${V} L`, `m(${f1}) = ${m1} g`, `PM(${f1}) = ${fmt(PM1, 5)} g/mol`, `T = ${tempShow(T, tu)} (igual en los dos casos)`, `P₂ = ${k} P₁`, `m(gas desconocido) = ${m2} g`],
+        ['n = m / PM', 'A V y T constantes, P es proporcional a n: P₂/P₁ = n₂/n₁', 'PM = m₂ / n₂'],
+        [`n₁ = ${m1} g / ${fmt(PM1, 5)} g/mol = ${fmt(n1mol)} mol`, `n₂ = ${k} × ${fmt(n1mol)} = ${fmt(k * n1mol)} mol`, `PM = ${m2} g / ${fmt(k * n1mol)} mol`],
+        [`<b>PM = ${fmt(PMx)} g/mol</b>`, `El gas es <b>${n2}</b> (${fh(f2)}).`]);
+      const ex = choice(`En un recipiente de <b>${V} L</b> hay <b>${m1} g de ${fh(f1)}</b> (${n1}) a <b>${tempShow(T, tu)}</b> y una presión de <b>${P1} ${ul(pu)}</b>. Se retira ese gas y se colocan <b>${m2} g</b> de un gas desconocido a la misma temperatura, obteniéndose <b>${k === 2 ? 'el doble' : k === 3 ? 'el triple' : 'una vez y media'}</b> de la presión anterior. ¿Cuál es el gas desconocido?`, right, near.slice(1, 5).map(x => `${x[0][1]} (${x[0][0]})`), '', { solutionExtra: solution });
+      return Object.assign(ex, { kind: 'desconocido', title: 'Gas desconocido (misma T y V)', visual: { type: 'topic', topic: 'gases' } });
+    } }
+  );
 
   // ------------------------------------------------------------------ DISOLUCIONES
   const SOLUTES = [['NaCl', 'sal'], ['NH4Cl', 'sal'], ['KNO3', 'sal'], ['CuSO4', 'sal'], ['CaCO3', 'sal'], ['Na2SO4', 'sal'], ['Al2(SO4)3', 'sal'], ['NaOH', 'base'], ['KOH', 'base'], ['Ca(OH)2', 'base'], ['Mg(OH)2', 'base'], ['HCl', 'acido'], ['HNO3', 'acido'], ['H2SO4', 'acido'], ['H3PO4', 'acido'], ['C6H12O6', 'molecular'], ['C12H22O11', 'molecular']];

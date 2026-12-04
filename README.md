@@ -25,7 +25,7 @@ No necesita instalar paquetes ni compilar: es HTML, CSS y JavaScript puro.
 > Usa Chrome, Edge o Firefox actualizados. Tu progreso (ejercicios, exámenes, plan de estudio y el último dibujo) se guarda en el navegador (`localStorage`).
 
 ### Pruebas automáticas (opcional)
-Con Node.js instalado: `npm test`. Verifica la nomenclatura (estructura → nombre → estructura), las reacciones, los isómeros, los cálculos de gases y disoluciones, y que los generadores produzcan ejercicios con respuestas correctas.
+Con Node.js instalado: `npm test`. Verifica la nomenclatura (estructura → nombre → estructura), las reacciones, los problemas de referencia con análisis dimensional (`tests/dimensional.js`), los isómeros, los cálculos de gases y disoluciones, y que los generadores produzcan ejercicios con respuestas correctas.
 
 ---
 
@@ -38,8 +38,8 @@ Con Node.js instalado: `npm test`. Verifica la nomenclatura (estructura → nomb
 | **Isomería** | Genera **todos** los isómeros estructurales de una fórmula (C₅H₁₂, C₄H₁₀O, C₄H₈O₂…) y clasifica el tipo de isomería entre dos compuestos. |
 | **Tipos y mecanismos** | Rupturas homolítica y heterolítica animadas, reactivos nucleófilos, electrófilos y radicales, y efecto inductivo visual. |
 | **Simulador de reacciones** | 22 reacciones que trabajan sobre la estructura real: Dumas, halogenación, combustión balanceada, cracking, deshidratación (Saytzeff), hidrogenación, hidrohalogenación e hidratación (Markovnikov), polimerización, oxidación y reducción, esterificación, hidrólisis ácida y alcalina, saponificación y reacciones del benceno con efecto director. Incluye un **modo reto** que oculta los productos. Cada reacción muestra qué reactivos necesita, qué va **sobre y debajo de la flecha** (catalizador y condiciones), la ecuación general y ejemplos dibujados. |
-| **Benceno** | Arma derivados en el anillo, obtén sus nombres (derivado del benceno o del nombre común, o-/m-/p-), visualiza los efectos directores, la resonancia y las reacciones. Incluye la **prioridad para nombrar** (qué grupo es el carbono 1), **qué grupo manda cuando hay varios** en el anillo y el **orden de síntesis** (por qué importa qué reacción haces primero), con ejercicios generados de cada caso. |
-| **Estado gaseoso** | Conversiones (°C, K, °F, R; presión, volumen, masa), mol y masa molar, leyes de Boyle, Charles, Gay-Lussac, combinada, gases ideales y densidad **con procedimiento completo** (datos, conversión, despeje, sustitución y resultado), gráficas y un simulador de partículas. Incluye una **tabla general de unidades**: qué representa cada una y su equivalencia. |
+| **Benceno** | Ejercicios «Completa la ecuación» (falta un reactivo, un producto o el subproducto) y «Relaciona las columnas». Arma derivados en el anillo, obtén sus nombres (derivado del benceno o del nombre común, o-/m-/p-), visualiza los efectos directores, la resonancia y las reacciones. Incluye la **prioridad para nombrar** (qué grupo es el carbono 1), **qué grupo manda cuando hay varios** en el anillo y el **orden de síntesis** (por qué importa qué reacción haces primero), con ejercicios generados de cada caso. |
+| **Estado gaseoso** | Problemas con análisis dimensional y unidades mezcladas (lb, gal, pie³, lb/pulg², kg/cm², torr, cmHg, °F, R), Gay-Lussac y ley combinada con temperatura final, gas recogido sobre agua (Dalton) e identificación de un gas desconocido. Conversiones (°C, K, °F, R; presión, volumen, masa), mol y masa molar, leyes de Boyle, Charles, Gay-Lussac, combinada, gases ideales y densidad **con procedimiento completo** (datos, conversión, despeje, sustitución y resultado), gráficas y un simulador de partículas. Incluye una **tabla general de unidades**: qué representa cada una y su equivalencia. |
 | **Disoluciones** | % m/m, % m/v, % v/v, ppm, molaridad, molalidad, normalidad, fracción molar, dilución y principio de equivalencia con procedimiento; peso equivalente automático y un vaso interactivo para las disoluciones empíricas. |
 | **Reto diario** | 5 preguntas iguales para todos ese día, con XP extra y comodines. También hay un **repaso inteligente** que elige lo que más se te dificulta. |
 | **Práctica por tema** | Cada tema tiene su propio **generador de ejercicios**: las moléculas, los reactivos y los valores se crean al momento, así que nunca se repiten. Cada ejercicio viene **ilustrado** (cilindros con émbolo y manómetro, vasos, buretas, termómetros, balanza, reacciones con el producto oculto), con pistas, validación en vivo de lo que escribes, XP, niveles, rachas y meta diaria. Hay 3 niveles y varios tipos de ejercicio (nombrar, dibujar, opción múltiple, numéricos y de teoría). |
@@ -187,6 +187,8 @@ quimica3-lab/
 ├── vercel.json · render.yaml   Configuración de despliegue
 └── .vscode/              Extensión recomendada y configuración de depuración
 ```
+
+> **Si actualizas la base de datos:** vuelve a ejecutar `supabase/seed.sql` (agrega el tipo de respuesta «match» y los nuevos tipos de ejercicio); si no, los intentos de esos ejercicios en cuentas serían rechazados.
 
 ### Personalizar
 - **Preguntas de teoría:** agrégalas en `js/data/theory-bank.js` con el formato `[tema, pregunta, respuesta correcta, [distractores], explicación]`.

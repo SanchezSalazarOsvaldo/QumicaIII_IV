@@ -210,7 +210,7 @@
   // ------------------------------------------------------------------ ejercicio individual
   const LEVELS = [['facil', 'Básico', 1], ['medio', 'Intermedio', 2], ['dificil', 'Avanzado', 3]];
   const lvlBars = n => `<span class="lvl">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
-  const ANS_LABEL = { name: ['tag', 'Escribe el nombre'], draw: ['pencil', 'Dibuja la estructura'], number: ['calc', 'Calcula'], choice: ['check', 'Elige una opción'], text: ['keyboard', 'Escribe'] };
+  const ANS_LABEL = { name: ['tag', 'Escribe el nombre'], draw: ['pencil', 'Dibuja la estructura'], number: ['calc', 'Calcula'], choice: ['check', 'Elige una opción'], match: ['shuffle', 'Relaciona'], text: ['keyboard', 'Escribe'] };
   const PRAISE = ['¡Correcto!', '¡Excelente!', '¡Muy bien!', '¡Perfecto!', '¡Así se hace!'];
   const OOPS = ['Casi…', 'No exactamente', 'Revisemos', 'Sigue intentando'];
 
@@ -229,7 +229,7 @@
     let html = `<div class="ex-top">${SQ.Badge(ex.topic, 40)}<div><div class="ex-kind">${esc(T.name)}</div><div class="ex-title">${esc(ex.title)}</div></div><span class="sp"></span><span class="chip gray">${I(al[0], 14)} ${al[1]}</span>${opts.hideLevel ? '' : `<span class="chip gray" data-tip="Nivel ${lvl[1]}">${lvlBars(lvl[2])}</span>`}</div><div class="ex-body"><div class="ex-prompt">${ex.prompt}</div>`;
     let vis = '';
     if (ex.mols && ex.mols.length) vis += `<div class="mol-row">${ex.mols.map(m => `<div class="mol-card big">${SQ.Render.svg(m.mol, { maxW: 420, maxH: 280, numbering: m.numbers ? SQ.Namer.longestPath(m.mol) : null })}${m.caption ? `<div class="cap">${esc(m.caption)}</div>` : ''}</div>`).join('')}</div>`;
-    if (ex.reaction) vis += `<div class="equation-wrap">${SQ.Render.reaction(ex.reaction, { hideProducts: true, maxW: 230, maxH: 170 })}</div>`;
+    if (ex.reaction) vis += `<div class="equation-wrap">${SQ.Render.reaction(ex.reaction, { hideProducts: !ex.hide, hide: ex.hide, maxW: 230, maxH: 170 })}</div>`;
     if (!vis && ex.visual && SQ.Visuals) { const sc = SQ.Visuals.scene(ex.visual); if (sc) vis = `<div class="scene">${sc}</div>`; }
     if (vis) html += `<div class="ex-visual">${vis}</div>`;
     html += `<div class="ex-answer"></div><div class="ex-tools"></div><div class="hint-box" hidden></div><div class="feedback" hidden></div></div>`;
@@ -241,6 +241,7 @@
     const submit = () => {
       if (answered && feedback) return;
       const a = getAnswer();
+      if (feedback && ex.answerType === 'match' && Array.isArray(a) && a.some(x => !x)) { toast(`${I('alert', 18)} Falta relacionar ${a.filter(x => !x).length} estructura(s).`, 'error'); return; }
       if (feedback && (a == null || a === '' || (a.atoms && !a.atoms.length))) { toast(`${I('alert', 18)} Primero escribe o dibuja tu respuesta.`, 'error'); return; }
       if (feedback) {
         const r = ex.check(a);
@@ -265,6 +266,7 @@
       s += `<div class="next-row"></div>`;
       fb.innerHTML = s;
       cardEl.querySelectorAll('.choice').forEach(b => { if (ex.answer === b.dataset.v) b.classList.add('right'); else if (choiceVal === b.dataset.v) b.classList.add('wrong'); b.disabled = true; });
+      if (ex.answerType === 'match') cardEl.querySelectorAll('.match-row').forEach((row, i) => { const sel = row.querySelector('select'); sel.disabled = true; row.classList.add(sel.value === ex.answer[i] ? 'right' : 'wrong'); if (sel.value !== ex.answer[i]) row.querySelector('.mkey').textContent = `Correcta: ${ex.answer[i]}`; });
       const inp = cardEl.querySelector('.answer-row .input'); if (inp) { inp.disabled = true; inp.classList.add(kind === 'ok' ? 'valid' : 'invalid'); }
       cardEl.querySelectorAll('.answer-row .btn, .ex-tools .btn').forEach(b => b.disabled = true);
       if (kind === 'ok' && !r.revealed) SQ.Visuals.confetti(fb.querySelector('.fb-icon'));
@@ -282,6 +284,32 @@
         ansBox.appendChild(wrap);
         getAnswer = () => choiceVal;
         if (opts.answerState) choiceVal = opts.answerState;
+        break;
+      }
+      case 'match': {
+        const letters = ex.options.map(o => o.letter);
+        const wrap = document.createElement('div'); wrap.className = 'match';
+        wrap.innerHTML = `<div class="match-rows">${ex.items.map((it, i) => `<div class="match-row"><span class="mnum">${i + 1}</span><div class="mol-card">${SQ.Render.svg(it.mol, { maxW: 190, maxH: 112, pad: 10 })}</div><div class="mpick"><span>(</span><select class="input" aria-label="Letra de la estructura ${i + 1}"><option value="">—</option>${letters.map(l => `<option value="${l}">${l}</option>`).join('')}</select><span>)</span><small class="mkey"></small></div></div>`).join('')}</div><div class="match-opts" aria-label="Nombres">${ex.options.map(o => `<div class="mopt" data-l="${o.letter}"><b>${o.letter})</b> <span>${esc(o.text)}</span></div>`).join('')}</div>`;
+        ansBox.appendChild(wrap);
+        const sels = [...wrap.querySelectorAll('select')];
+        const status = document.createElement('div'); status.className = 'hint match-status'; ansBox.appendChild(status);
+        const paint = () => {
+          const vals = sels.map(x => x.value); const used = {};
+          vals.forEach(v => { if (v) used[v] = (used[v] || 0) + 1; });
+          sels.forEach((x, i) => x.closest('.match-row').classList.toggle('dup', !!vals[i] && used[vals[i]] > 1));
+          wrap.querySelectorAll('.mopt').forEach(o => o.classList.toggle('used', !!used[o.dataset.l]));
+          const dups = Object.keys(used).filter(k => used[k] > 1);
+          status.innerHTML = `${I('info', 14)} Llevas ${vals.filter(Boolean).length} de ${vals.length}.${dups.length ? ` <b>Repetiste la letra ${dups.join(', ')}</b>: cada nombre corresponde a una sola estructura.` : ' Sobran nombres: no todos se usan.'}`;
+        };
+        sels.forEach(x => x.onchange = () => { paint(); if (!feedback && opts.onAnswered) opts.onAnswered(null, sels.map(y => y.value)); });
+        if (Array.isArray(opts.answerState)) sels.forEach((x, i) => { x.value = opts.answerState[i] || ''; });
+        paint();
+        if (feedback) {
+          const row = document.createElement('div'); row.className = 'answer-row'; row.style.justifyContent = 'flex-end';
+          const b = document.createElement('button'); b.className = 'btn primary lg'; b.innerHTML = `${I('check')} Comprobar`; b.onclick = submit; row.appendChild(b);
+          ansBox.appendChild(row);
+        }
+        getAnswer = () => sels.map(x => x.value);
         break;
       }
       case 'draw': {
@@ -418,7 +446,7 @@
           setTimeout(() => {
             const row = r0.card.querySelector('.next-row');
             const nb = document.createElement('button'); nb.className = 'btn primary lg'; nb.innerHTML = `Siguiente ejercicio ${I('arrowRight')}`; nb.onclick = next;
-            row.appendChild(nb);
+            row.appendChild(nb); nb.focus({ preventScroll: true });
             if (st >= 3 && r.score >= 1) row.insertAdjacentHTML('afterbegin', `<span class="chip warn">${I('flame', 14)} ¡${st} seguidas!</span>`);
             nb.focus({ preventScroll: true });
           }, 0);

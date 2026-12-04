@@ -209,9 +209,9 @@
     clear() { if (!this.mol.atoms.length) return; this.commit(); this.mol = new SQ.Molecule(); this.selection.clear(); this.changed(); }
     setMode(mode) { this.mode = mode; this.render(); }
     setTool(tool, param) {
-      if (tool === 'bond') { this.bondOrder = param || 1; tool = 'atom'; }
+      if (tool === 'bond') { this.bondOrder = param || 1; tool = 'atom'; param = null; }
       this.tool = tool;
-      if (tool === 'atom' && param) this.element = param;
+      if (tool === 'atom' && typeof param === 'string' && param) this.element = param;
       if (tool === 'template') this.template = param;
       this.root.dataset.tool = this.tool;
       this.shell.querySelectorAll('.toolbar [data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === tool || (tool === 'template' && b.dataset.tool === 'atom' && false)));

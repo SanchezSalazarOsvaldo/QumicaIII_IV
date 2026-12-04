@@ -32,6 +32,7 @@ insert into public.answer_types (code, name) values
   ('draw', 'Dibujar una estructura'),
   ('number', 'Resultado numérico'),
   ('choice', 'Opción múltiple'),
+  ('match', 'Relacionar columnas'),
   ('text', 'Texto libre')
 on conflict (code) do update set name = excluded.name;
 
@@ -73,6 +74,8 @@ insert into public.exercise_kinds (topic_code, code, name) values
   ('benceno', 'reaccion', 'Producto de sustitución'),
   ('benceno', 'prioridad', 'Varios sustituyentes: ¿quién dirige?'),
   ('benceno', 'orden', 'Orden de síntesis'),
+  ('benceno', 'completa', 'Completa la ecuación'),
+  ('benceno', 'relaciona', 'Relaciona estructuras y nombres'),
   ('benceno', 'teoria', 'Teoría'),
   ('gases', 'temperatura', 'Conversión de temperatura'),
   ('gases', 'unidades', 'Conversión de unidades'),
@@ -83,6 +86,11 @@ insert into public.exercise_kinds (topic_code, code, name) values
   ('gases', 'ideal', 'Gases ideales'),
   ('gases', 'densidad', 'Densidad de un gas'),
   ('gases', 'mol', 'Mol, masa y partículas'),
+  ('gases', 'dimensional', 'Problemas con unidades mezcladas'),
+  ('gases', 'gaylussac2', 'Gay-Lussac con unidades mezcladas'),
+  ('gases', 'combinada2', 'Ley combinada con unidades mezcladas'),
+  ('gases', 'dalton', 'Gas recogido sobre agua (Dalton)'),
+  ('gases', 'desconocido', 'Identifica el gas desconocido'),
   ('gases', 'teoria', 'Teoría'),
   ('disoluciones', 'pmm', '% masa/masa'),
   ('disoluciones', 'pmv', '% masa/volumen'),

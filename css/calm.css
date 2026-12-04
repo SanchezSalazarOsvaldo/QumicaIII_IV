@@ -331,3 +331,23 @@ button.acct-chip { cursor: pointer; background: var(--panel); font: inherit; fon
 .sv-names .chip { padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line); font-weight: 650; }
 .sv-names .chip.ok { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
 @media (max-width: 700px) { .lz-parts, .lz-two { grid-template-columns: 1fr; } .lz-prio { columns: 1; } .lz-hero { flex-direction: column; align-items: flex-start; } }
+
+/* ---- Relaciona las columnas ---- */
+.match { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.match-rows { display: grid; gap: 10px; }
+.match-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.match-row .mnum { font-weight: 800; color: var(--muted); text-align: center; }
+.match-row .mol-card { padding: 4px; border: 0; background: transparent; }
+.match-row .mpick { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; font-size: 1.25rem; color: var(--muted); }
+.match-row select.input { width: 74px; padding: 8px 6px; font-weight: 800; font-size: 1.05rem; text-align: center; color: var(--ink); }
+.match-row .mkey { flex-basis: 100%; text-align: right; font-size: .8rem; font-weight: 700; color: var(--ok); }
+.match-row.dup { border-color: var(--warn); background: var(--warn-bg); }
+.match-row.right { border-color: var(--ok); background: var(--ok-bg); }
+.match-row.wrong { border-color: var(--bad); background: var(--bad-bg); }
+.match-row.wrong .mkey { color: var(--bad); }
+.match-opts { display: grid; gap: 6px; position: sticky; top: 76px; }
+.mopt { display: flex; gap: 8px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font-size: .95rem; word-break: break-word; }
+.mopt b { flex: none; min-width: 1.6em; color: var(--tc, var(--brand)); }
+.mopt.used { opacity: .5; }
+.match-status { margin-top: 8px; }
+@media (max-width: 760px) { .match { grid-template-columns: 1fr; } .match-opts { position: static; grid-template-columns: 1fr 1fr; } }

@@ -218,8 +218,10 @@
   function reaction(res, opts = {}) {
     if (!res) return '';
     if (!res.ok) return `<div class="alert error">${esc(res.error)}</div>`;
-    const sp = (s, isProduct) => {
+    const hid = opts.hide || {};
+    const sp = (s, isProduct, idx) => {
       const coef = s.coef && s.coef !== 1 ? `<span class="coef">${esc(s.coef)}</span>` : '';
+      if ((isProduct ? hid.products : hid.reactants) && (isProduct ? hid.products : hid.reactants).includes(idx)) return `<div class="species hidden-product"><div class="q">?</div></div>`;
       if (s.text) return `<div class="species text">${coef}<span class="formula">${SQ.Formula.htmlize(esc(s.text))}</span></div>`;
       if (isProduct && opts.hideProducts) return `<div class="species hidden-product"><div class="q">?</div></div>`;
       let name = '';
@@ -230,7 +232,7 @@
     };
     const plus = '<div class="plus">+</div>';
     const arrow = `<div class="arrow"><span class="above">${SQ.Formula.htmlize(esc(res.conditions && res.conditions.above || ''))}</span><span class="line"></span><span class="below">${SQ.Formula.htmlize(esc(res.conditions && res.conditions.below || ''))}</span></div>`;
-    let html = (opts.strip === false ? '' : condStrip(res)) + `<div class="equation">${res.reactants.map(s => sp(s, false)).join(plus)}${arrow}${res.products.map(s => sp(s, true)).join(plus)}</div>`;
+    let html = (opts.strip === false ? '' : condStrip(res, hid)) + `<div class="equation">${res.reactants.map((s, i) => sp(s, false, i)).join(plus)}${arrow}${res.products.map((s, i) => sp(s, true, i)).join(plus)}</div>`;
     if (opts.hideProducts) return html;
     if (res.intermediate && res.intermediate.length) html += `<div class="sub-eq"><b>Intermedio:</b> ${res.intermediate.map(s => sp(s)).join('')}</div>`;
     if (res.minor && res.minor.length) html += `<div class="sub-eq"><b>Productos minoritarios:</b> ${res.minor.map(s => sp(s)).join('')}</div>`;
@@ -238,11 +240,12 @@
   }
 
   /** Franja que dice directamente con qué reacciona y bajo qué condiciones (lo que va sobre/bajo la flecha). */
-  function condStrip(res) {
+  function condStrip(res, hid = {}) {
     if (!res || !res.ok) return '';
     const h = t => SQ.Formula.htmlize(esc(t));
     const reag = [];
     res.reactants.forEach((s, i) => {
+      if ((hid.reactants || []).includes(i)) return;
       if (s.text) reag.push((s.coef && s.coef !== 1 ? s.coef + ' ' : '') + s.text);
       else if (i > 0 && s.mol) { const n = SQ.Namer.name(s.mol); if (n.ok) reag.push(n.name); }
     });

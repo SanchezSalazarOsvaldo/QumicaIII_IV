@@ -95,7 +95,7 @@
     }
     return qs;
   }
-  const answered = q => !(q.answer == null || q.answer === '' || (q.answer.atoms && !q.answer.atoms.length));
+  const answered = q => !(q.answer == null || q.answer === '' || (q.answer.atoms && !q.answer.atoms.length) || (Array.isArray(q.answer) && !q.answer.some(Boolean)));
 
   function runExam(el, cfg) {
     el.innerHTML = `<div class="loading"><div class="spinner"></div> Generando examen…</div>`;
@@ -166,7 +166,7 @@
         qs.forEach((q, i) => {
           const k = q.result.score >= 1 ? 'ok' : q.result.score > 0 ? 'partial' : 'bad';
           const d = document.createElement('details'); d.className = 'review ' + k;
-          const ans = q.answer && q.answer.atoms ? (q.answer.atoms.length ? SQ.Render.svg(q.answer, { maxW: 220, maxH: 140 }) : '—') : esc(!answered(q) ? '—' : q.answer);
+          const ans = q.answer && q.answer.atoms ? (q.answer.atoms.length ? SQ.Render.svg(q.answer, { maxW: 220, maxH: 140 }) : '—') : esc(!answered(q) ? '—' : Array.isArray(q.answer) ? q.answer.map(x => x || '–').join(' · ') : q.answer);
           d.innerHTML = `<summary><span class="rv-n">${i + 1}</span><span style="color:${k === 'ok' ? 'var(--ok)' : k === 'partial' ? 'var(--warn)' : 'var(--bad)'};display:inline-flex">${I(k === 'ok' ? 'check' : k === 'partial' ? 'alert' : 'x', 18)}</span>${esc(q.ex.title)} <span class="muted small">· ${esc(T()[q.ex.topic].name)}</span><span class="spacer"></span>${I('chevDown', 16)}</summary><div class="rv-body"><div class="ex-prompt" style="font-size:1rem">${q.ex.prompt}</div>${q.ex.mols ? `<div class="mol-row">${q.ex.mols.map(m => `<div class="mol-card">${SQ.Render.svg(m.mol, { maxW: 260, maxH: 170 })}</div>`).join('')}</div>` : ''}<div class="kv"><span>Tu respuesta</span><b>${ans}</b></div><div class="alert ${k === 'ok' ? 'ok' : k === 'partial' ? 'warn' : 'error'} sm">${I(k === 'ok' ? 'check' : 'info')}<div>${esc(q.result.feedback)}</div></div><div class="solution-box"><div class="lbl">${I('bulb', 15)} Solución</div><div class="solution">${q.ex.solution || ''}${q.ex.solutionMols ? `<div class="mol-row">${q.ex.solutionMols.map(m => `<div class="mol-card">${SQ.Render.svg(m.mol, { maxW: 260, maxH: 170 })}</div>`).join('')}</div>` : ''}${q.ex.solutionReaction ? SQ.Render.reaction(q.ex.solutionReaction, { maxW: 200, maxH: 140, strip: false }) : ''}</div></div></div>`;
           rv.appendChild(d);
         });

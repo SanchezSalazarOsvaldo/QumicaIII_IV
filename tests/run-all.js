@@ -6,6 +6,8 @@ const suites = [
   ['Reacciones', 'reactions.js', /acetileno/],
   ['Isómeros', 'isomers.js', /C5H12 3 isómeros/],
   ['Cálculos de gases y disoluciones', 'calc.js', /32\.78 L/],
+  ['Problemas de referencia (análisis dimensional)', 'dimensional.js', /referencia: (\d+)\/\1 coinciden/],
+  ['Nombres de derivados del benceno (dos formas)', 'benceno-nombres.js', /problemas 0/],
   ['Generadores de ejercicios', 'generators.js', /fails 0/]
 ];
 let failed = 0;
